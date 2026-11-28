@@ -48,10 +48,59 @@ static void *chiaki_timedjoin_helper(void *arg)
 #endif
 
 #if _WIN32
+typedef HANDLE(WINAPI *AvSetMmThreadCharacteristicsWFn)(LPCWSTR, LPDWORD);
+typedef BOOL(WINAPI *AvSetMmThreadPriorityFn)(HANDLE, int);
+typedef BOOL(WINAPI *AvRevertMmThreadCharacteristicsFn)(HANDLE);
+
+static INIT_ONCE g_avrt_once = INIT_ONCE_STATIC_INIT;
+static AvSetMmThreadCharacteristicsWFn g_av_set_characteristics = NULL;
+static AvSetMmThreadPriorityFn g_av_set_priority = NULL;
+static AvRevertMmThreadCharacteristicsFn g_av_revert_characteristics = NULL;
+static __thread HANDLE tls_mmcss_handle = NULL;
+
+static BOOL CALLBACK win32_init_avrt_once(PINIT_ONCE once, PVOID param, PVOID *context)
+{
+	(void)once;
+	(void)param;
+	(void)context;
+	HMODULE mod = LoadLibraryW(L"avrt.dll");
+	if(mod)
+	{
+		g_av_set_characteristics = (AvSetMmThreadCharacteristicsWFn)(void *)GetProcAddress(mod, "AvSetMmThreadCharacteristicsW");
+		g_av_set_priority = (AvSetMmThreadPriorityFn)(void *)GetProcAddress(mod, "AvSetMmThreadPriority");
+		g_av_revert_characteristics = (AvRevertMmThreadCharacteristicsFn)(void *)GetProcAddress(mod, "AvRevertMmThreadCharacteristics");
+	}
+	return TRUE;
+}
+
+static void win32_revert_mmcss(void)
+{
+	if(tls_mmcss_handle && g_av_revert_characteristics)
+		g_av_revert_characteristics(tls_mmcss_handle);
+	tls_mmcss_handle = NULL;
+}
+
+static void win32_register_mmcss(const wchar_t *task_name, int avrt_priority)
+{
+	InitOnceExecuteOnce(&g_avrt_once, win32_init_avrt_once, NULL, NULL);
+	win32_revert_mmcss();
+	if(!g_av_set_characteristics || !task_name)
+		return;
+	DWORD task_index = 0;
+	HANDLE h = g_av_set_characteristics(task_name, &task_index);
+	if(h)
+	{
+		if(g_av_set_priority)
+			g_av_set_priority(h, avrt_priority);
+		tls_mmcss_handle = h;
+	}
+}
+
 static DWORD WINAPI win32_thread_func(LPVOID param)
 {
 	ChiakiThread *thread = (ChiakiThread *)param;
 	thread->ret = thread->func(thread->arg);
+	win32_revert_mmcss();
 	return 0;
 }
 #endif
@@ -136,6 +185,22 @@ static void *g_affinity_cb_user = NULL;
 
 CHIAKI_EXPORT void chiaki_thread_set_affinity(ChiakiThreadName name)
 {
+#ifdef _WIN32
+	switch(name)
+	{
+		case CHIAKI_THREAD_NAME_TAKION:
+		case CHIAKI_THREAD_NAME_FEEDBACK:
+			SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+			win32_register_mmcss(L"Pro Audio", 1);
+			break;
+		case CHIAKI_THREAD_NAME_TAKION_SEND:
+			SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+			win32_register_mmcss(L"Games", 1);
+			break;
+		default:
+			break;
+	}
+#endif
 	if(g_affinity_cb)
 		g_affinity_cb(name, g_affinity_cb_user);
 }

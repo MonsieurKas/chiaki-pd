@@ -9,35 +9,44 @@ import "controls" as C
 
 DialogView {
     property var consoleIndex
-    title: qsTr("Set console pin")
-    buttonText: qsTr("Set")
+    title: qsTr("Console PIN")
+    buttonText: qsTr("Save PIN")
     buttonEnabled: pin.acceptableInput
     onAccepted: {
         Chiaki.setConsolePin(consoleIndex, pin.text.trim());
         stack.pop();
     }
+
     Item {
-        GridLayout {
+        ColumnLayout {
             anchors {
                 top: parent.top
                 horizontalCenter: parent.horizontalCenter
-                topMargin: 20
+                topMargin: 36
             }
-            columns: 2
-            rowSpacing: 10
-            columnSpacing: 20
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Remote Play PIN (4 digits):")
-                        }
+            width: Math.min(parent.width - 64, 580)
 
-                        TextField {
-                            id: pin
-                            validator: RegularExpressionValidator { regularExpression: /[0-9]{4}/ }
-                            echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
-                            Layout.preferredWidth: 400
-                        }
+            C.SettingsCard {
+                title: qsTr("Remote Play Console PIN")
+                subtitle: qsTr("Enter the 4-digit passcode configured on your PlayStation user profile")
+                accentBorder: true
+
+                C.SettingsRow {
+                    showDivider: false
+                    title: qsTr("4-Digit PIN")
+                    description: qsTr("Used to unlock your console automatically when connecting")
+
+                    C.TextField {
+                        id: pin
+                        placeholderText: "••••"
+                        validator: RegularExpressionValidator { regularExpression: /[0-9]{4}/ }
+                        echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
+                        Layout.preferredWidth: 180
+                        firstInFocusChain: true
+                        lastInFocusChain: true
+                    }
+                }
+            }
         }
-
     }
 }

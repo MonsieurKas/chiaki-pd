@@ -95,6 +95,7 @@ class QmlSettings : public QObject
     Q_PROPERTY(uint streamMenuShortcut3 READ streamMenuShortcut3 WRITE setStreamMenuShortcut3 NOTIFY streamMenuShortcut3Changed)
     Q_PROPERTY(uint streamMenuShortcut4 READ streamMenuShortcut4 WRITE setStreamMenuShortcut4 NOTIFY streamMenuShortcut4Changed)
     Q_PROPERTY(int placeboUpscaler READ placeboUpscaler WRITE setPlaceboUpscaler NOTIFY placeboUpscalerChanged)
+    Q_PROPERTY(int upscaleTarget READ upscaleTarget WRITE setUpscaleTarget NOTIFY upscaleTargetChanged)
     Q_PROPERTY(int placeboPlaneUpscaler READ placeboPlaneUpscaler WRITE setPlaceboPlaneUpscaler NOTIFY placeboPlaneUpscalerChanged)
 	Q_PROPERTY(int placeboDownscaler READ placeboDownscaler WRITE setPlaceboDownscaler NOTIFY placeboDownscalerChanged)
 	Q_PROPERTY(int placeboPlaneDownscaler READ placeboPlaneDownscaler WRITE setPlaceboPlaneDownscaler NOTIFY placeboPlaneDownscalerChanged)
@@ -334,6 +335,9 @@ public:
 
     int placeboUpscaler() const;
     void setPlaceboUpscaler(int upscaler);
+
+    int upscaleTarget() const;
+    void setUpscaleTarget(int target);
 
     int placeboPlaneUpscaler() const;
     void setPlaceboPlaneUpscaler(int upscaler);
@@ -699,6 +703,7 @@ signals:
     void currentProfileChanged();
     void profilesChanged();
     void placeboUpscalerChanged();
+    void upscaleTargetChanged();
     void placeboPlaneUpscalerChanged();
     void placeboDownscalerChanged();
     void placeboPlaneDownscalerChanged();

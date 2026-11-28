@@ -2,6 +2,8 @@
 #include "qmlsettings.h"
 #include "qmlmainwindow.h"
 #include "streamsession.h"
+#include "perflogger.h"
+#include "winmmcss.h"
 #include "controllermanager.h"
 #include "psnaccountid.h"
 #include "psntoken.h"
@@ -297,9 +299,9 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     qmlRegisterUncreatableType<StreamSession>(uri, 1, 0, "ChiakiSession", {});
 
     QObject *frame_obj = new QObject();
-    frame_thread = new QThread(frame_obj);
+    frame_thread = new MmcssQThread(L"Games", 1, frame_obj);
     frame_thread->setObjectName("frame");
-    frame_thread->start();
+    frame_thread->start(QThread::HighPriority);
     frame_obj->moveToThread(frame_thread);
 
     PsnConnectionWorker *worker = new PsnConnectionWorker;
@@ -313,6 +315,10 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     setConnectState(PsnConnectState::NotStarted);
     connect(settings_qml, &QmlSettings::audioVolumeChanged, this, &QmlBackend::updateAudioVolume);
     connect(settings_qml, &QmlSettings::placeboChanged, window, &QmlMainWindow::updatePlacebo);
+    connect(settings_qml, &QmlSettings::displayTargetContrastChanged, window, &QmlMainWindow::refreshCachedPlaceboSettings);
+    connect(settings_qml, &QmlSettings::displayTargetPeakChanged, window, &QmlMainWindow::refreshCachedPlaceboSettings);
+    connect(settings_qml, &QmlSettings::displayTargetPrimChanged, window, &QmlMainWindow::refreshCachedPlaceboSettings);
+    connect(settings_qml, &QmlSettings::displayTargetTrcChanged, window, &QmlMainWindow::refreshCachedPlaceboSettings);
         connect(settings_qml,
             &QmlSettings::vSyncEnabledChanged,
             window,
@@ -458,6 +464,52 @@ bool QmlBackend::prepareFrameForPresentation(ChiakiFfmpegFrame &frame, bool use_
     if (frame.frame->format == AV_PIX_FMT_NONE)
         return false;
 
+#ifdef Q_OS_WINDOWS
+    const bool rtx_vsr_selected = settings
+        && settings->GetPlaceboPreset() == PlaceboPreset::Custom
+        && settings->GetPlaceboUpscaler() == PlaceboUpscaler::RtxVsr;
+    if (rtx_vsr_selected && window) {
+        QSize target_size;
+        switch (settings->GetUpscaleTarget()) {
+        case UpscaleTarget::Res1080p:
+            target_size = QSize(1920, 1080);
+            break;
+        case UpscaleTarget::Res2K:
+            target_size = QSize(2560, 1440);
+            break;
+        case UpscaleTarget::Res4K:
+            target_size = QSize(3840, 2160);
+            break;
+        case UpscaleTarget::Auto:
+        default:
+            target_size = window->targetRenderSize();
+            break;
+        }
+        const int src_w = frame.frame->width;
+        const int src_h = frame.frame->height;
+        if (target_size.width() > src_w && target_size.height() > src_h && src_w > 0 && src_h > 0) {
+            const double scale = qMin(
+                static_cast<double>(target_size.width()) / static_cast<double>(src_w),
+                static_cast<double>(target_size.height()) / static_cast<double>(src_h));
+            const uint32_t dst_w = static_cast<uint32_t>(qRound(src_w * scale)) & ~1u;
+            const uint32_t dst_h = static_cast<uint32_t>(qRound(src_h * scale)) & ~1u;
+            if (dst_w > static_cast<uint32_t>(src_w) && dst_h > static_cast<uint32_t>(src_h)) {
+                if (AVFrame *vsr_frame = rtx_vsr_processor.processFrame(frame.frame, dst_w, dst_h)) {
+                    av_frame_free(&frame.frame);
+                    frame.frame = vsr_frame;
+                    return frame_has_planes(frame.frame);
+                }
+                if (!logged_rtx_vsr_fallback) {
+                    logged_rtx_vsr_fallback = true;
+                    qCWarning(chiakiGui) << "RTX VSR unavailable or failed (hr="
+                                         << Qt::hex << static_cast<unsigned long>(rtx_vsr_processor.lastHResult())
+                                         << "), falling back to NIS/libplacebo upscaling";
+                }
+            }
+        }
+    }
+#endif
+
     if (!frame.frame->hw_frames_ctx)
         return frame_has_planes(frame.frame);
 
@@ -544,6 +596,11 @@ void QmlBackend::teardownSession()
     // 3) Safe now: schedule the deferred delete and drop the member.
     session->deleteLater();
     session = nullptr;
+    PerfLogger::instance().endSession();
+#ifdef Q_OS_WINDOWS
+    rtx_vsr_processor.shutdown();
+    logged_rtx_vsr_fallback = false;
+#endif
 }
 
 QmlMainWindow *QmlBackend::qmlWindow() const
@@ -1055,7 +1112,15 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
             session_info.hw_decoder = "vaapi";
         }
 #elif defined(Q_OS_WIN)
-        if(!use_opengl_renderer && availableDecoders.contains("vulkan"))
+        const bool rtx_vsr_selected = settings
+            && settings->GetPlaceboPreset() == PlaceboPreset::Custom
+            && settings->GetPlaceboUpscaler() == PlaceboUpscaler::RtxVsr;
+        if (rtx_vsr_selected && availableDecoders.contains("d3d11va"))
+        {
+            qCInfo(chiakiGui) << "Auto hw decoder selecting d3d11va for RTX VSR";
+            session_info.hw_decoder = "d3d11va";
+        }
+        else if(!use_opengl_renderer && availableDecoders.contains("vulkan"))
         {
             qCInfo(chiakiGui) << "Auto hw decoder selecting vulkan";
             session_info.hw_decoder = "vulkan";
@@ -1120,6 +1185,36 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         return;
     }
 
+    {
+        PerfLogger::SessionConfig perf_cfg;
+        perf_cfg.host = session_info.host;
+        perf_cfg.resolution = QStringLiteral("%1x%2")
+            .arg(session_info.video_profile.width)
+            .arg(session_info.video_profile.height);
+        perf_cfg.fps = static_cast<int>(session_info.video_profile.max_fps);
+        perf_cfg.bitrate_kbps = static_cast<int>(session_info.video_profile.bitrate);
+        perf_cfg.codec = QString::fromUtf8(chiaki_codec_name(session_info.video_profile.codec));
+        perf_cfg.hw_decoder = session_info.hw_decoder;
+        perf_cfg.zero_copy = !disable_zero_copy;
+        perf_cfg.renderer = use_opengl_renderer ? QStringLiteral("OpenGL") : QStringLiteral("Vulkan");
+        switch (settings->GetPlaceboUpscaler()) {
+        case PlaceboUpscaler::FSR: perf_cfg.upscaler = QStringLiteral("FSR"); break;
+        case PlaceboUpscaler::FSRCNNX8: perf_cfg.upscaler = QStringLiteral("FSRCNNX8"); break;
+        case PlaceboUpscaler::FSRCNNX16: perf_cfg.upscaler = QStringLiteral("FSRCNNX16"); break;
+        case PlaceboUpscaler::NIS: perf_cfg.upscaler = QStringLiteral("NIS"); break;
+        case PlaceboUpscaler::RtxVsr: perf_cfg.upscaler = QStringLiteral("RTX_VSR"); break;
+        default: perf_cfg.upscaler = QString::number(static_cast<int>(settings->GetPlaceboUpscaler())); break;
+        }
+        switch (settings->GetUpscaleTarget()) {
+        case UpscaleTarget::Res1080p: perf_cfg.upscale_target = QStringLiteral("1080p"); break;
+        case UpscaleTarget::Res2K: perf_cfg.upscale_target = QStringLiteral("2K"); break;
+        case UpscaleTarget::Res4K: perf_cfg.upscale_target = QStringLiteral("4K"); break;
+        default: perf_cfg.upscale_target = QStringLiteral("Auto"); break;
+        }
+        perf_cfg.vsync = settings->GetVSyncEnabled();
+        PerfLogger::instance().beginSession(settings_qml->logDirectory(), perf_cfg);
+    }
+
     connect(session, &StreamSession::FfmpegFrameAvailable, frame_thread->parent(), [this, use_opengl_renderer]() {
         ChiakiFfmpegDecoder *decoder = session->GetFfmpegDecoder();
         if (!decoder) {
@@ -1142,6 +1237,11 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
             return;
         }
         const qint64 prepare_end_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+        PerfLogger::instance().recordDecodedFrame(
+            prepare_end_us >= prepare_begin_us ? (prepare_end_us - prepare_begin_us) : 0,
+            frame.frame->width,
+            frame.frame->height,
+            frames_lost);
         if (prepare_end_us >= prepare_begin_us && prepare_end_us - prepare_begin_us >= 5000) {
             CHIAKI_NOISY_DEBUG().nospace()
                 << "[decode] prepare_frame_us=" << (prepare_end_us - prepare_begin_us)
@@ -1170,6 +1270,10 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
                 m += "\n" + tr("Reason") + ": \"" + reason_str + "\"";
             emit sessionError(tr("Session has quit"), m);
         }
+
+        PerfLogger::instance().endSession(reason_str.isEmpty()
+            ? QString::fromUtf8(chiaki_quit_reason_string(reason))
+            : reason_str);
 
         chiaki_log_mutex.lock();
         chiaki_log_ctx = nullptr;

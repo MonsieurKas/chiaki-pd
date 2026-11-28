@@ -19,6 +19,7 @@
     <file>l3.svg</file>
     <file>r3.svg</file>
     <file>options.svg</file>
+    <file>paypal_donate_qr.png</file>
     <file>steam_hero.png</file>
     <file>steam_icon.png</file>
     <file>steam_landscape.png</file>
@@ -27,6 +28,7 @@
   </qresource>
   <qresource prefix="/shaders">
     <file alias="FSR.glsl">shaders/FSR.glsl</file>
+    <file alias="NIS.glsl">shaders/NIS.glsl</file>
     <file alias="FSRCNNX_x2_8-0-4-1.glsl">shaders/FSRCNNX_x2_8-0-4-1.glsl</file>
     <file alias="FSRCNNX_x2_16-0-4-1.glsl">shaders/FSRCNNX_x2_16-0-4-1.glsl</file>
   </qresource>

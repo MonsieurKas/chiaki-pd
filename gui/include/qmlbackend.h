@@ -5,6 +5,9 @@
 #include "qmlmainwindow.h"
 #include "qmlcontroller.h"
 #include "qmlsettings.h"
+#ifdef Q_OS_WINDOWS
+#include "rtxvsrprocessor.h"
+#endif
 
 #include <QObject>
 #include <QMutex>
@@ -305,6 +308,8 @@ private:
     MacWakeSleep *mac_wake_sleep = {};
 #elif defined(Q_OS_WINDOWS)
     WindowsWakeSleep *windows_wake_sleep = {};
+    RtxVsrProcessor rtx_vsr_processor;
+    bool logged_rtx_vsr_fallback = false;
 #endif
     bool controller_mapping_default_mapping = false;
     bool controller_mapping_altered = false;

@@ -3,6 +3,7 @@
 #include <streamsession.h>
 #include <settings.h>
 #include <controllermanager.h>
+#include "winmmcss.h"
 
 #include <chiaki/base64.h>
 #include <chiaki/streamconnection.h>
@@ -39,11 +40,15 @@
 #define HAPTIC_RUMBLE_MIN_STRENGTH 100
 
 #define MICROPHONE_SAMPLES 480
+static bool isDualSenseAudioDeviceName(const QString &name)
+{
 #ifdef Q_OS_LINUX
-#define DUALSENSE_AUDIO_DEVICE_NEEDLE "DualSense"
+	return name.contains(QStringLiteral("DualSense"), Qt::CaseInsensitive);
 #else
-#define DUALSENSE_AUDIO_DEVICE_NEEDLE "Wireless Controller"
+	return name.contains(QStringLiteral("Wireless Controller"), Qt::CaseInsensitive)
+		|| name.contains(QStringLiteral("DualSense"), Qt::CaseInsensitive);
 #endif
+}
 #if CHIAKI_GUI_ENABLE_SPEEX
 #define ECHO_QUEUE_MAX 40
 #endif
@@ -521,6 +526,7 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	dpad_touch_value = QPair<uint16_t, uint16_t>(0,0);
 	dpad_touch_increment = connect_info.dpad_touch_increment;
 	dpad_touch_timer = new QTimer(this);
+	dpad_touch_timer->setTimerType(Qt::PreciseTimer);
 	connect(dpad_touch_timer, &QTimer::timeout, this, &StreamSession::DpadSendFeedbackState);
 	dpad_touch_timer->setInterval(DPAD_TOUCH_UPDATE_INTERVAL_MS);
 	dpad_touch_stop_timer = new QTimer(this);
@@ -593,7 +599,7 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	connect(ControllerManager::GetInstance(), &ControllerManager::AvailableControllersUpdated, this, &StreamSession::UpdateGamepads);
 	connect(ControllerManager::GetInstance(), &ControllerManager::AudioOutputDeviceAdded, this, [this](const QString &name) {
 		// haptics_resampler_buf is only allocated when DualSense features are on
-		if(haptics_output > 0 || !haptics_resampler_buf || !name.contains(DUALSENSE_AUDIO_DEVICE_NEEDLE))
+		if(haptics_output > 0 || !haptics_resampler_buf || !isDualSenseAudioDeviceName(name))
 			return;
 		for(auto controller : controllers)
 		{
@@ -1224,8 +1230,8 @@ void StreamSession::UpdateGamepads()
 				controller->SetDualsenseMic(muted);
 				if(this->haptics_output > 0)
 					continue;
-				// Connect haptics audio device with a delay to give the sound system time to set up
-				QTimer::singleShot(1000, this, &StreamSession::WaitHaptics);
+				// Connect haptics audio device with a short delay to give WASAPI time to finish endpoint enumeration
+				QTimer::singleShot(400, this, &StreamSession::WaitHaptics);
 			}
 		}
 	}
@@ -1817,6 +1823,7 @@ void StreamSession::ConnectRumbleHaptics()
 	connect(this, &StreamSession::RumbleHapticPushed, this, &StreamSession::QueueRumbleHaptics);
 	auto rumble_haptics_interval = RUMBLE_HAPTICS_PACKETS_PER_RUMBLE * 10;
 	auto rumble_haptics_timer = new QTimer(this);
+	rumble_haptics_timer->setTimerType(Qt::PreciseTimer);
 	connect(rumble_haptics_timer, &QTimer::timeout, this, [this]{
 		bool changed = false;
 		uint32_t strength = 0;
@@ -1880,7 +1887,7 @@ void StreamSession::ConnectHaptics()
 	for (int i=0; i < SDL_GetNumAudioDevices(0); i++)
 	{
 		device_name = SDL_GetAudioDeviceName(i, 0);
-		if (!device_name || !strstr(device_name, DUALSENSE_AUDIO_DEVICE_NEEDLE))
+		if (!device_name || !isDualSenseAudioDeviceName(QString::fromUtf8(device_name)))
 		{
 			continue;
 		}
@@ -1902,7 +1909,10 @@ void StreamSession::ConnectHaptics()
 		});
 		return;
 	}
-	CHIAKI_LOGW(log.GetChiakiLog(), "DualSense features were enabled and a DualSense is connected, but could not find the DualSense audio device!");
+	if(haptics_retry_attempt < 7)
+		CHIAKI_LOGD(log.GetChiakiLog(), "DualSense haptics audio device not ready yet (attempt %zu)", haptics_retry_attempt);
+	else
+		CHIAKI_LOGW(log.GetChiakiLog(), "DualSense features were enabled and a DualSense is connected, but could not find the DualSense audio device!");
 	return;
 }
 
@@ -2109,7 +2119,7 @@ void StreamSession::StartAudioOutDrainThread()
 	audio_out_drain_thread_running = true;
 	audio_out_drain_requested = false;
 	audio_out_drain_thread = QThread::create([this]() { AudioOutDrainThreadMain(); });
-	audio_out_drain_thread->start();
+	audio_out_drain_thread->start(QThread::HighestPriority);
 }
 
 void StreamSession::StopAudioOutDrainThread()
@@ -2134,6 +2144,7 @@ void StreamSession::StopAudioOutDrainThread()
 
 void StreamSession::AudioOutDrainThreadMain()
 {
+	WinMmcssGuard mmcss(L"Pro Audio", 1);
 	audio_out_drain_mutex.lock();
 	while(audio_out_drain_thread_running)
 	{

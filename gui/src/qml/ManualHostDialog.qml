@@ -9,7 +9,7 @@ import "controls" as C
 
 DialogView {
     title: qsTr("Add Manual Console")
-    buttonText: qsTr("Add")
+    buttonText: qsTr("Add Console")
     buttonEnabled: hostField.text.trim() && (consoleCombo.model[consoleCombo.currentIndex].index != -1)
     onAccepted: {
         Chiaki.addManualHost(consoleCombo.model[consoleCombo.currentIndex].index, hostField.text.trim());
@@ -17,60 +17,67 @@ DialogView {
     }
 
     Item {
-        GridLayout {
+        ColumnLayout {
             anchors {
                 top: parent.top
                 horizontalCenter: parent.horizontalCenter
-                topMargin: 20
+                topMargin: 36
             }
-            columns: 2
-            rowSpacing: 20
-            columnSpacing: 20
+            width: Math.min(parent.width - 64, 640)
+            spacing: 18
 
-            Label {
-                Layout.alignment: Qt.AlignRight
-                text: qsTr("Host:")
-            }
+            C.SettingsCard {
+                title: qsTr("Manual Console Connection")
+                subtitle: qsTr("Enter a console IP address or hostname and pick a registered profile")
+                accentBorder: true
 
-            C.TextField {
-                id: hostField
-                echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
-                Layout.preferredWidth: 400
-                firstInFocusChain: true
-            }
+                C.SettingsRow {
+                    showDivider: false
+                    title: qsTr("Host Address")
+                    description: qsTr("Local IP address (e.g. 192.168.0.199) or remote hostname")
 
-            Label {
-                Layout.alignment: Qt.AlignRight
-                text: qsTr("Registered Consoles:")
-            }
-
-            C.ComboBox {
-                id: consoleCombo
-                Layout.preferredWidth: 400
-                lastInFocusChain: true
-                textRole: "name"
-                model: {
-                    let m = [];
-                    if(Chiaki.settings.registeredHosts.length > 0)
-                    {
-                        m.push({
-                            name: qsTr("Select an Option"),
-                            index: -1,
-                        });
+                    C.TextField {
+                        id: hostField
+                        placeholderText: "192.168.0.199"
+                        echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
+                        Layout.preferredWidth: 280
+                        firstInFocusChain: true
                     }
-                    let i = 0;
-                    for (; i < Chiaki.settings.registeredHosts.length; ++i) {
-                        let host = Chiaki.settings.registeredHosts[i];
-                        m.push({
-                            name: "%1 (%2)".arg(Chiaki.settings.streamerMode ? "hidden" : host.mac).arg(host.name),
-                            index: i,
-                        });
+                }
+
+                C.SettingsRow {
+                    title: qsTr("Registered Console")
+                    description: qsTr("Link to an existing registration or register on first connect")
+
+                    C.ComboBox {
+                        id: consoleCombo
+                        Layout.preferredWidth: 280
+                        lastInFocusChain: true
+                        textRole: "name"
+                        model: {
+                            let m = [];
+                            if(Chiaki.settings.registeredHosts.length > 0)
+                            {
+                                m.push({
+                                    name: qsTr("Select an Option"),
+                                    index: -1,
+                                });
+                            }
+                            let i = 0;
+                            for (; i < Chiaki.settings.registeredHosts.length; ++i) {
+                                let host = Chiaki.settings.registeredHosts[i];
+                                m.push({
+                                    name: "%1 (%2)".arg(Chiaki.settings.streamerMode ? "hidden" : host.mac).arg(host.name),
+                                    index: i,
+                                });
+                            }
+                            m.push({
+                                name: qsTr("Register on first Connection"),
+                                index: i,
+                            });
+                            return m;
+                        }
                     }
-                    m.push({
-                        name: qsTr("Register on first Connection"),
-                        index: i,
-                    });
-                    return m;
                 }
             }
         }

@@ -26,6 +26,8 @@
     <file>controls/CheckBox.qml</file>
     <file>controls/ComboBox.qml</file>
     <file>controls/RadioButton.qml</file>
+    <file>controls/SettingsCard.qml</file>
+    <file>controls/SettingsRow.qml</file>
     <file>controls/Slider.qml</file>
     <file>controls/TextField.qml</file>
   </qresource>

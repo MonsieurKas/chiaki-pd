@@ -28,6 +28,8 @@ set(SOURCE_FILES
 	src/streamsession.cpp
 	include/sessionlog.h
 	src/sessionlog.cpp
+	include/perflogger.h
+	src/perflogger.cpp
 	include/settings.h
 	src/settings.cpp
 	include/host.h
@@ -85,6 +87,8 @@ elseif(WIN32)
 	list(APPEND SOURCE_FILES
 		include/windowsWakeSleep.h
 		src/windowsWakeSleep.cpp
+		include/rtxvsrprocessor.h
+		src/rtxvsrprocessor.cpp
 	)
 endif()
 
@@ -138,15 +142,38 @@ endif()
 if(NOT CHIAKI_ENABLE_FFMPEG_DECODER)
 	message(FATAL_ERROR "Chiaki GUI requires CHIAKI_ENABLE_FFMPEG_DECODER=ON")
 endif()
+if(WIN32)
+	target_link_libraries(chiaki d3d11 dxgi uuid winmm)
+endif()
 if(APPLE)
 	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit")
 endif()
 
+if(CHIAKI_ENABLE_TESTS)
+	set(UPSCALE_BENCH_SOURCES
+		../test/upscale_bench.cpp
+		res/resources.qrc
+	)
+	if(WIN32)
+		list(APPEND UPSCALE_BENCH_SOURCES
+			include/rtxvsrprocessor.h
+			src/rtxvsrprocessor.cpp
+		)
+	endif()
+	add_executable(chiaki-upscale-bench ${UPSCALE_BENCH_SOURCES})
+	target_include_directories(chiaki-upscale-bench PRIVATE include)
+	target_link_libraries(chiaki-upscale-bench PkgConfig::LIBPLACEBO placebo-libav-impl FFMPEG::avcodec FFMPEG::avutil Qt::Core Qt::Gui)
+	if(WIN32)
+		target_link_libraries(chiaki-upscale-bench d3d11 dxgi uuid)
+	endif()
+endif()
+
 # set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fanalyzer")
 set_target_properties(chiaki PROPERTIES
+		OUTPUT_NAME "Chiaki-pd"
 		MACOSX_BUNDLE TRUE
 		MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/MacOSXBundleInfo.plist.in"
-		MACOSX_BUNDLE_BUNDLE_NAME chiaki-ng
+		MACOSX_BUNDLE_BUNDLE_NAME Chiaki-pd
 		MACOSX_BUNDLE_BUNDLE_VERSION ${CHIAKI_VERSION}
 		MACOSX_BUNDLE_COPYRIGHT "thestr4ng3r (AGPLv3)"
 		MACOSX_BUNDLE_GUI_IDENTIFIER "org.streetpea.chiaking"

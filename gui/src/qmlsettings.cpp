@@ -939,6 +939,18 @@ void QmlSettings::setPlaceboUpscaler(int upscaler)
     emit placeboChanged();
 }
 
+int QmlSettings::upscaleTarget() const
+{
+    return static_cast<int>(settings->GetUpscaleTarget());
+}
+
+void QmlSettings::setUpscaleTarget(int target)
+{
+    settings->SetUpscaleTarget(static_cast<UpscaleTarget>(target));
+    emit upscaleTargetChanged();
+    emit placeboChanged();
+}
+
 int QmlSettings::placeboPlaneUpscaler() const
 {
     return static_cast<int>(settings->GetPlaceboPlaneUpscaler());
@@ -1971,6 +1983,7 @@ void QmlSettings::refreshAllPlaceboKeys()
 {
     emit directFrameMappingChanged();
     emit placeboUpscalerChanged();
+    emit upscaleTargetChanged();
     emit placeboPlaneUpscalerChanged();
     emit placeboDownscalerChanged();
     emit placeboPlaneDownscalerChanged();
@@ -2044,7 +2057,7 @@ void QmlSettings::exportSettings()
     if(profile.isEmpty())
         profile = "Default";
     QString fileName = QFileDialog::getSaveFileName(QApplication::focusWidget(), tr("Export %1 Profile To File").arg(profile),
-                                                    QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + "/chiaki-ng-" + profile,
+                                                    QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + "/Chiaki-pd-" + profile,
                                                     tr("Settings files (*.ini)"),
                                                     nullptr,
                                                     QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite);
@@ -2078,7 +2091,7 @@ QString QmlSettings::chooseSteamBasePath()
 void QmlSettings::exportPlaceboSettings()
 {
     QString fileName = QFileDialog::getSaveFileName(QApplication::focusWidget(), tr("Export Placebo Renderer Settings To File"),
-                                                    QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + "/chiaki-ng-placebo",
+                                                    QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + "/Chiaki-pd-placebo",
                                                     tr("Settings files (*.ini)"),
                                                     nullptr,
                                                     QFileDialog::DontUseNativeDialog | QFileDialog::DontConfirmOverwrite);

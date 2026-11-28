@@ -1230,6 +1230,8 @@ static const QMap<PlaceboUpscaler, QString> placebo_upscaler_values = {
 	{ PlaceboUpscaler::FSR, "fsr" },
 	{ PlaceboUpscaler::FSRCNNX8, "fsrcnnx_x2_8_0_4_1" },
 	{ PlaceboUpscaler::FSRCNNX16, "fsrcnnx_x2_16_0_4_1" },
+	{ PlaceboUpscaler::NIS, "nis" },
+	{ PlaceboUpscaler::RtxVsr, "rtx_vsr" },
 };
 
 static const PlaceboUpscaler placebo_upscaler_default = PlaceboUpscaler::EwaLanczosSharp;
@@ -1243,6 +1245,26 @@ PlaceboUpscaler Settings::GetPlaceboUpscaler() const
 void Settings::SetPlaceboUpscaler(PlaceboUpscaler upscaler)
 {
 	placebo_settings.setValue("placebo_settings/upscaler", placebo_upscaler_values[upscaler]);
+}
+
+static const QMap<UpscaleTarget, QString> upscale_target_values = {
+	{ UpscaleTarget::Auto, "auto" },
+	{ UpscaleTarget::Res1080p, "1080p" },
+	{ UpscaleTarget::Res2K, "2k" },
+	{ UpscaleTarget::Res4K, "4k" },
+};
+
+static const UpscaleTarget upscale_target_default = UpscaleTarget::Auto;
+
+UpscaleTarget Settings::GetUpscaleTarget() const
+{
+	auto v = settings.value("settings/upscale_target", upscale_target_values[upscale_target_default]).toString();
+	return upscale_target_values.key(v, upscale_target_default);
+}
+
+void Settings::SetUpscaleTarget(UpscaleTarget target)
+{
+	settings.setValue("settings/upscale_target", upscale_target_values[target]);
 }
 
 static const PlaceboUpscaler placebo_plane_upscaler_default = PlaceboUpscaler::None;

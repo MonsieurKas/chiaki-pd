@@ -12,7 +12,7 @@ Item {
     readonly property bool preferSeparateStreamSettingsWindows: Chiaki.window.runtimeRendererBackend === 1 && Chiaki.session
     property bool useSeparateStreamSettingsWindows: false
     Material.theme: Material.Dark
-    Material.accent: "#00a7ff"
+    Material.accent: "#38BDF8"
 
     function controllerButton(name) {
         let type = "deck";
@@ -169,7 +169,7 @@ Item {
 
     function showRendererFallbackDialog(reason) {
         showInfoDialog(qsTr("Renderer Fallback"),
-                       qsTr("Vulkan renderer is unavailable and chiaki-ng switched to OpenGL.\n\nReason: %1").arg(reason));
+                       qsTr("Vulkan renderer is unavailable and Chiaki-pd switched to OpenGL.\n\nReason: %1").arg(reason));
     }
 
     function showRemindDialog(title, text, remotePlay, callback) {
@@ -252,6 +252,9 @@ Item {
     Pane {
         anchors.fill: parent
         visible: !Chiaki.window.hasVideo && !Chiaki.window.keepVideo
+        background: Rectangle {
+            color: "#05070C"
+        }
     }
 
     StackView {
@@ -259,7 +262,7 @@ Item {
         anchors.fill: parent
         hoverEnabled: false
         initialItem: mainViewComponent
-        font.pixelSize: 20
+        font.pixelSize: 15
 
         replaceEnter: Transition {
             PropertyAnimation {
@@ -287,8 +290,13 @@ Item {
         height: 650
         width: 1200
         anchors.top: parent.top
+        anchors.topMargin: 20
         anchors.horizontalCenter: parent.horizontalCenter
-        color: Material.background
+        radius: 18
+        clip: true
+        color: "#EB070B14"
+        border.width: 1
+        border.color: "#2CFFFFFF"
         Loader {
             anchors.fill: parent
             id: placeboSettingsLoader
@@ -299,11 +307,16 @@ Item {
         id: displaySettingsRect
         opacity: 0.0
         anchors.top: parent.top
+        anchors.topMargin: 20
         anchors.horizontalCenter: parent.horizontalCenter
         height: 500
         width: 1200
+        radius: 18
+        clip: true
         visible: opacity && !useSeparateStreamSettingsWindows
-        color: Material.background
+        color: "#EB070B14"
+        border.width: 1
+        border.color: "#2CFFFFFF"
         Loader {
             anchors.fill: parent
             id: displaySettingsLoader
@@ -313,12 +326,17 @@ Item {
     Rectangle {
         id: colorMappingSettingsRect
         anchors.top: parent.top
+        anchors.topMargin: 20
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: 0.0
         height: 600
         width: 1200
+        radius: 18
+        clip: true
         visible: opacity && !useSeparateStreamSettingsWindows
-        color: Material.background
+        color: "#EB070B14"
+        border.width: 1
+        border.color: "#2CFFFFFF"
         Loader {
             anchors.fill: parent
             id: colorMappingSettingsLoader
@@ -345,7 +363,7 @@ Item {
         }
 
         Shortcut {
-            sequence: StandardKey.Cancel
+            sequences: [StandardKey.Cancel]
             onActivated: root.closeDialog()
         }
 
@@ -375,7 +393,7 @@ Item {
         }
 
         Shortcut {
-            sequence: StandardKey.Cancel
+            sequences: [StandardKey.Cancel]
             onActivated: root.closeDialog()
         }
 
@@ -405,7 +423,7 @@ Item {
         }
 
         Shortcut {
-            sequence: StandardKey.Cancel
+            sequences: [StandardKey.Cancel]
             onActivated: root.closeDialog()
         }
 
@@ -419,38 +437,43 @@ Item {
         anchors {
             bottom: parent.bottom
             horizontalCenter: parent.horizontalCenter
-            bottomMargin: 30
+            bottomMargin: 32
         }
-        color: Material.accent
-        width: errorLayout.width + 40
-        height: errorLayout.height + 20
-        radius: 8
-        opacity: errorHideTimer.running ? 0.8 : 0.0
+        color: "#F00B101D"
+        border.width: 1
+        border.color: "#6638BDF8"
+        width: errorLayout.width + 44
+        height: errorLayout.height + 24
+        radius: 14
+        opacity: errorHideTimer.running ? 0.96 : 0.0
 
-        Behavior on opacity { NumberAnimation { duration: 500 } }
+        Behavior on opacity { NumberAnimation { duration: 300 } }
 
         ColumnLayout {
             id: errorLayout
             anchors.centerIn: parent
+            spacing: 4
 
             Label {
                 id: errorTitleLabel
                 Layout.alignment: Qt.AlignCenter
                 font.bold: true
-                font.pixelSize: 24
+                font.pixelSize: 17
+                color: "#F8FAFC"
             }
 
             Label {
                 id: errorTextLabel
                 Layout.alignment: Qt.AlignCenter
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 20
+                font.pixelSize: 14
+                color: "#CBD5E1"
             }
         }
 
         Timer {
             id: errorHideTimer
-            interval: 2000
+            interval: 2600
         }
     }
 
@@ -462,7 +485,42 @@ Item {
         x: Math.round((root.width - width) / 2)
         y: Math.round((root.height - height) / 2)
         modal: true
-        Material.roundedScale: Material.MediumScale
+        padding: 28
+        topPadding: 24
+        bottomPadding: 26
+
+        background: Rectangle {
+            radius: 20
+            color: "#F20B101D"
+            border.width: 1
+            border.color: "#28FFFFFF"
+
+            Rectangle {
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                    topMargin: 1
+                    leftMargin: 24
+                    rightMargin: 24
+                }
+                height: 1
+                color: "#38FFFFFF"
+            }
+        }
+
+        header: Label {
+            text: infoDialog.title
+            font.pixelSize: 20
+            font.bold: true
+            color: "#F8FAFC"
+            horizontalAlignment: Text.AlignHCenter
+            topPadding: 24
+            bottomPadding: 4
+            leftPadding: 28
+            rightPadding: 28
+        }
+
         onOpened: infoDialogLabel.forceActiveFocus(Qt.TabFocusReason)
         onClosed: {
             if (restoreFocusItem)
@@ -470,16 +528,16 @@ Item {
             infoDialogLabel.focus = false;
         }
 
-        Component.onCompleted: {
-            header.horizontalAlignment = Text.AlignHCenter;
-            header.background = null;
-        }
-
         ColumnLayout {
-            spacing: 20
+            spacing: 22
 
             Label {
                 id: infoDialogLabel
+                Layout.alignment: Qt.AlignHCenter
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 15
+                color: "#CBD5E1"
+                wrapMode: Text.WordWrap
                 Keys.onEscapePressed: infoDialog.close()
                 Keys.onReturnPressed: infoDialog.close()
             }
@@ -488,12 +546,32 @@ Item {
                 Layout.alignment: Qt.AlignCenter
 
                 Button {
+                    id: infoOkBtn
                     text: qsTr("OK")
-                    Material.background: Material.accent
                     flat: true
-                    leftPadding: 50
+                    leftPadding: 46
+                    rightPadding: 24
+                    implicitHeight: 42
                     onClicked: infoDialog.close()
-                    Material.roundedScale: Material.SmallScale
+
+                    background: Rectangle {
+                        radius: 12
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: infoOkBtn.hovered ? "#22B8FF" : "#0EA5E9" }
+                            GradientStop { position: 1.0; color: infoOkBtn.hovered ? "#0284C7" : "#0070F3" }
+                        }
+                        border.width: 1
+                        border.color: "#77FFFFFF"
+                    }
+
+                    contentItem: Text {
+                        text: infoOkBtn.text
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: "#FFFFFF"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
 
                     Image {
                         anchors {
@@ -501,8 +579,8 @@ Item {
                             verticalCenter: parent.verticalCenter
                             leftMargin: 12
                         }
-                        width: 28
-                        height: 28
+                        width: 22
+                        height: 22
                         sourceSize: Qt.size(width, height)
                         source: root.controllerButton("cross")
                     }

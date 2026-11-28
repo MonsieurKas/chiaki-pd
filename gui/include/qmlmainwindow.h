@@ -143,6 +143,11 @@ public:
 
     QmlBackend *getBackend();
 
+    QSize targetRenderSize() const
+    {
+        return QSize(cached_swapchain_width.loadAcquire(), cached_swapchain_height.loadAcquire());
+    }
+
     VideoPreset videoPreset() const;
     void setVideoPreset(VideoPreset mode);
 
@@ -162,6 +167,7 @@ public slots:
     void queuePlaceboReset(bool preserve_timeline);
 
     void updatePlacebo();
+    void refreshCachedPlaceboSettings();
     void updateVSync();
     void updateVulkanDeferredSwap();
     void show();
@@ -463,8 +469,17 @@ private:
     pl_options renderparams_opts = {};
     bool renderparams_changed = false;
     const struct pl_hook *fsr_hook = nullptr;
+    const struct pl_hook *nis_hook = nullptr;
     const struct pl_hook *fsrcnnx_hook_8 = nullptr;
     const struct pl_hook *fsrcnnx_hook_16 = nullptr;
+    QAtomicInteger<int> cached_placebo_upscaler{static_cast<int>(PlaceboUpscaler::EwaLanczosSharp)};
+    QAtomicInteger<int> cached_upscale_target{static_cast<int>(UpscaleTarget::Auto)};
+    QAtomicInteger<int> cached_display_target_trc{0};
+    QAtomicInteger<int> cached_display_target_prim{0};
+    QAtomicInteger<int> cached_display_target_peak{0};
+    QAtomicInteger<int> cached_display_target_contrast{0};
+    QAtomicInteger<int> cached_swapchain_width{0};
+    QAtomicInteger<int> cached_swapchain_height{0};
 
     struct {
         PFN_vkGetDeviceProcAddr vkGetDeviceProcAddr;

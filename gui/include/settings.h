@@ -96,7 +96,16 @@ enum class PlaceboUpscaler {
 	EwaLanczos4Sharpest,
 	FSR,
 	FSRCNNX8,
-	FSRCNNX16
+	FSRCNNX16,
+	NIS,
+	RtxVsr
+};
+
+enum class UpscaleTarget {
+	Auto = 0,
+	Res1080p = 1,
+	Res2K = 2,
+	Res4K = 3
 };
 
 enum class PlaceboDownscaler {
@@ -507,6 +516,9 @@ class Settings : public QObject
 
 		PlaceboUpscaler GetPlaceboUpscaler() const;
 		void SetPlaceboUpscaler(PlaceboUpscaler upscaler);
+
+		UpscaleTarget GetUpscaleTarget() const;
+		void SetUpscaleTarget(UpscaleTarget target);
 
 		PlaceboUpscaler GetPlaceboPlaneUpscaler() const;
 		void SetPlaceboPlaneUpscaler(PlaceboUpscaler upscaler);

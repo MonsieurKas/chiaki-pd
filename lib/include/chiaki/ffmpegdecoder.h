@@ -34,6 +34,7 @@ struct chiaki_ffmpeg_decoder_t
 	ChiakiMutex mutex;
 	const AVCodec *av_codec;
 	AVCodecContext *codec_context;
+	AVPacket *packet;
 	enum AVPixelFormat hw_pix_fmt;
 	AVBufferRef *hw_device_ctx;
 	bool hdr_enabled;

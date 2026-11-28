@@ -49,6 +49,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_ffmpeg_decoder_init(ChiakiFfmpegDecoder *de
 
 	decoder->hw_device_ctx = hw_device_ctx ? av_buffer_ref(hw_device_ctx) : NULL;
 	decoder->hw_pix_fmt = AV_PIX_FMT_NONE;
+	decoder->packet = NULL;
 
 #if LIBAVCODEC_VERSION_INT < AV_VERSION_INT(58, 10, 100)
 	avcodec_register_all();
@@ -105,6 +106,14 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_ffmpeg_decoder_init(ChiakiFfmpegDecoder *de
 	decoder->codec_context->framerate = decoder->synthetic_framerate;
 	decoder->codec_context->pkt_timebase = decoder->synthetic_time_base;
 	decoder->codec_context->time_base = decoder->synthetic_time_base;
+	decoder->codec_context->flags |= AV_CODEC_FLAG_LOW_DELAY;
+
+	decoder->packet = av_packet_alloc();
+	if(!decoder->packet)
+	{
+		CHIAKI_LOGE(log, "Failed to alloc AVPacket");
+		goto error_codec_context;
+	}
 
 	if(avcodec_open2(decoder->codec_context, decoder->av_codec, NULL) < 0)
 	{
@@ -114,6 +123,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_ffmpeg_decoder_init(ChiakiFfmpegDecoder *de
 	chiaki_mutex_unlock(&decoder->mutex);
 	return CHIAKI_ERR_SUCCESS;
 error_codec_context:
+	if(decoder->packet)
+		av_packet_free(&decoder->packet);
 	if(decoder->hw_device_ctx)
 		av_buffer_unref(&decoder->hw_device_ctx);
 	avcodec_free_context(&decoder->codec_context);
@@ -126,6 +137,8 @@ error_mutex:
 CHIAKI_EXPORT void chiaki_ffmpeg_decoder_fini(ChiakiFfmpegDecoder *decoder)
 {
 	chiaki_mutex_lock(&decoder->mutex);
+	if(decoder->packet)
+		av_packet_free(&decoder->packet);
 	avcodec_free_context(&decoder->codec_context);
 	if(decoder->hw_device_ctx)
 		av_buffer_unref(&decoder->hw_device_ctx);
@@ -187,7 +200,14 @@ CHIAKI_EXPORT bool chiaki_ffmpeg_decoder_video_sample_cb(uint8_t *buf, size_t bu
 	if(frames_lost > 0)
 		decoder->synthetic_packet_pts += synthetic_duration_pts * (int64_t)frames_lost;
 
-	AVPacket *packet = av_packet_alloc();
+	AVPacket *packet = decoder->packet;
+	if(!packet)
+	{
+		CHIAKI_LOGE(decoder->log, "Decoder packet not initialized");
+		chiaki_mutex_unlock(&decoder->mutex);
+		return false;
+	}
+	av_packet_unref(packet);
 	packet->data = buf;
 	packet->size = buf_size;
 	packet->pts = decoder->synthetic_packet_pts;
@@ -229,12 +249,12 @@ send_packet:
 			goto hell;
 		}
 	}
-	av_packet_free(&packet);
+	av_packet_unref(packet);
 	chiaki_mutex_unlock(&decoder->mutex);
 	decoder->frame_available_cb(decoder, decoder->frame_available_cb_user);
 	return true;
 hell:
-	av_packet_free(&packet);
+	av_packet_unref(packet);
 	chiaki_mutex_unlock(&decoder->mutex);
 	return false;
 }

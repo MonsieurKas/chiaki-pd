@@ -1,6 +1,8 @@
 #include "qmlmainwindow.h"
 #include "qmlbackend.h"
 #include "qmlsvgprovider.h"
+#include "perflogger.h"
+#include "winmmcss.h"
 #include "chiaki/log.h"
 #include "chiaki/time.h"
 #include "streamsession.h"
@@ -330,6 +332,7 @@ public:
 protected:
     void run() override
     {
+        WinMmcssGuard mmcss(L"Games", 1);
         std::unique_lock<std::mutex> lock(mutex);
         while (!stopping) {
             if (!armed) {
@@ -428,6 +431,7 @@ public:
 protected:
     void run() override
     {
+        WinMmcssGuard mmcss(L"Games", 1);
         std::unique_lock<std::mutex> lock(mutex);
         while (!stopping) {
             if (!armed) {
@@ -543,6 +547,7 @@ public:
 protected:
     void run() override
     {
+        WinMmcssGuard mmcss(L"Pro Audio", 1);
         for (;;) {
             DeferredSwapTask task;
             {
@@ -2446,13 +2451,15 @@ static constexpr float spatial_upscale_threshold = 1.2f;
 
 static bool uses_custom_upscale_hook(PlaceboUpscaler upscaler)
 {
-    return upscaler == PlaceboUpscaler::FSR || uses_fsrcnnx(upscaler);
+    return upscaler == PlaceboUpscaler::FSR || upscaler == PlaceboUpscaler::NIS
+        || upscaler == PlaceboUpscaler::RtxVsr || uses_fsrcnnx(upscaler);
 }
 
 static const struct pl_hook *select_spatial_hook(QmlMainWindow::VideoPreset preset,
                                                  PlaceboUpscaler upscaler,
                                                  float upscale_factor,
                                                  const struct pl_hook *fsr_hook,
+                                                 const struct pl_hook *nis_hook,
                                                  const struct pl_hook *hook8,
                                                  const struct pl_hook *hook16)
 {
@@ -2468,6 +2475,9 @@ static const struct pl_hook *select_spatial_hook(QmlMainWindow::VideoPreset pres
         switch (upscaler) {
         case PlaceboUpscaler::FSR:
             return fsr_hook;
+        case PlaceboUpscaler::NIS:
+        case PlaceboUpscaler::RtxVsr:
+            return nis_hook ? nis_hook : fsr_hook;
         case PlaceboUpscaler::FSRCNNX8:
             return upscale_factor >= spatial_upscale_threshold ? hook8 : fsr_hook;
         case PlaceboUpscaler::FSRCNNX16:
@@ -2682,6 +2692,7 @@ QmlMainWindow::~QmlMainWindow()
     // User shader hooks hold a reference to the GPU (their descriptors destroy
     // buffers/textures via p->gpu), so they must be released before the GPU is.
     pl_mpv_user_shader_destroy(&fsr_hook);
+    pl_mpv_user_shader_destroy(&nis_hook);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_8);
     pl_mpv_user_shader_destroy(&fsrcnnx_hook_16);
     if (render_backend == RenderBackend::Vulkan) {
@@ -2881,9 +2892,9 @@ void QmlMainWindow::setSettings(Settings *new_settings)
     QString profile = settings->GetCurrentProfile();
     qCCritical(chiakiGui) << "Current Profile: " << profile;
     if(profile.isEmpty())
-        QGuiApplication::setApplicationDisplayName("chiaki-ng");
+        QGuiApplication::setApplicationDisplayName("Chiaki-pd");
     else
-        QGuiApplication::setApplicationDisplayName(QString("chiaki-ng:%1").arg(profile));
+        QGuiApplication::setApplicationDisplayName(QString("Chiaki-pd:%1").arg(profile));
     this->setTitle(QGuiApplication::applicationDisplayName());
 }
 
@@ -4954,7 +4965,7 @@ void QmlMainWindow::init(Settings *settings, bool exit_app_on_stream_exit)
             // The last launch closed before Vulkan showed a frame, which is how a crash inside the
             // Vulkan driver or a third-party Vulkan layer looks; keep OpenGL until switched back
             settings->SetRenderBackend(RenderBackend::OpenGL);
-            fallbackToOpenGL(tr("chiaki-ng closed while starting Vulkan last time, so it now uses OpenGL. "
+            fallbackToOpenGL(tr("Chiaki-pd closed while starting Vulkan last time, so it now uses OpenGL. "
                                 "You can switch back under Settings > Video > Renderer Backend."));
             goto renderer_backend_ready;
         }
@@ -5141,10 +5152,10 @@ renderer_backend_ready:
     connect(quick_window, &QQuickWindow::focusObjectChanged, this, &QmlMainWindow::focusObjectChanged);
 
     buffered_pace_thread = new BufferedPlaybackPacerThread(this);
-    buffered_pace_thread->start();
+    buffered_pace_thread->start(QThread::HighPriority);
 
     present_pace_thread = new DeferredPresentPacerThread(this);
-    present_pace_thread->start();
+    present_pace_thread->start(QThread::HighPriority);
 
     vulkan_deferred_swap_enabled = settings->GetVulkanDeferredSwap();
     deferred_swap_thread = new DeferredSwapThread(this);
@@ -5283,9 +5294,9 @@ renderer_backend_ready:
         render_thread = QGuiApplication::instance()->thread();
         owns_render_thread = false;
     } else {
-        render_thread = new QThread;
+        render_thread = new MmcssQThread(L"Pro Audio", 1);
         render_thread->setObjectName("render");
-        render_thread->start();
+        render_thread->start(QThread::HighestPriority);
         owns_render_thread = true;
 
         quick_render->prepareThread(render_thread);
@@ -5325,7 +5336,9 @@ renderer_backend_ready:
     this->renderparams_opts = pl_options_alloc(this->placebo_log);
     pl_options_reset(this->renderparams_opts, &pl_render_high_quality_params);
     this->renderparams_changed = true;
+    refreshCachedPlaceboSettings();
     this->fsr_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSR.glsl"));
+    this->nis_hook = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/NIS.glsl"));
     this->fsrcnnx_hook_8 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_8-0-4-1.glsl"));
     this->fsrcnnx_hook_16 = load_mpv_hook(placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_16-0-4-1.glsl"));
 
@@ -5867,8 +5880,21 @@ void QmlMainWindow::drainDeferredSwaps()
     finalizeDeferredPresentIfIdle();
 }
 
+void QmlMainWindow::refreshCachedPlaceboSettings()
+{
+    if (!settings)
+        return;
+    cached_placebo_upscaler.storeRelease(static_cast<int>(settings->GetPlaceboUpscaler()));
+    cached_upscale_target.storeRelease(static_cast<int>(settings->GetUpscaleTarget()));
+    cached_display_target_trc.storeRelease(settings->GetDisplayTargetTrc());
+    cached_display_target_prim.storeRelease(settings->GetDisplayTargetPrim());
+    cached_display_target_peak.storeRelease(settings->GetDisplayTargetPeak());
+    cached_display_target_contrast.storeRelease(settings->GetDisplayTargetContrast());
+}
+
 void QmlMainWindow::updatePlacebo()
 {
+    refreshCachedPlaceboSettings();
     renderparams_changed = true;
     schedule_frame_mixer_active.storeRelaxed(configuredFrameMixerEnabledForScheduling() ? 1 : 0);
 }
@@ -6006,7 +6032,7 @@ void QmlMainWindow::createSwapchain()
             if (surface_renderable && failures >= 60 && failure_duration_us >= 3000000) {
                 handleVulkanRendererFallback(
                     tr("Vulkan renderer stalled"),
-                    tr("The Vulkan surface could not recover. Chiaki-ng will relaunch with OpenGL for this run only."),
+                    tr("The Vulkan surface could not recover. Chiaki-pd will relaunch with OpenGL for this run only."),
                     tr("Vulkan surface creation failed repeatedly while the window was visible. OpenGL is being used for this launch only."));
             } else {
                 swapchain_recreate_pending.storeRelease(1);
@@ -6023,8 +6049,8 @@ void QmlMainWindow::createSwapchain()
     const int swapchain_depth = 1;
     struct pl_vulkan_swapchain_params swapchain_params = {
         .surface = surface,
-        // Prefer MAILBOX for vsync (lower) latency when supported).
-        .present_mode = settings->GetVSyncEnabled() ? VK_PRESENT_MODE_FIFO_KHR
+        // Prefer MAILBOX for tear-free low-latency VSync (libplacebo falls back to FIFO if unsupported).
+        .present_mode = settings->GetVSyncEnabled() ? VK_PRESENT_MODE_MAILBOX_KHR
                                                     : VK_PRESENT_MODE_IMMEDIATE_KHR,
         .swapchain_depth = swapchain_depth,
     };
@@ -6039,7 +6065,7 @@ void QmlMainWindow::createSwapchain()
     }
     qCInfo(chiakiGui).nospace()
         << "[present] swapchain_create vsync_setting=" << (settings->GetVSyncEnabled() ? 1 : 0)
-        << " requested_mode=" << (settings->GetVSyncEnabled() ? "FIFO" : "IMMEDIATE")
+        << " requested_mode=" << (settings->GetVSyncEnabled() ? "MAILBOX" : "IMMEDIATE")
         << " selected_mode="
         << (swapchain_params.present_mode == VK_PRESENT_MODE_FIFO_KHR ? "FIFO"
             : swapchain_params.present_mode == VK_PRESENT_MODE_IMMEDIATE_KHR ? "IMMEDIATE"
@@ -6162,6 +6188,8 @@ void QmlMainWindow::resizeSwapchain()
         quick_fbo = new_quick_fbo;
         quick_tex = new_quick_tex;
         swapchain_size = new_swapchain_size;
+        cached_swapchain_width.storeRelease(new_swapchain_size.width());
+        cached_swapchain_height.storeRelease(new_swapchain_size.height());
         quick_window->setRenderTarget(QQuickRenderTarget::fromOpenGLTexture(quick_fbo->texture(), quick_fbo->size()));
         (void)0;
         doneOpenGLContextCurrent();
@@ -6196,6 +6224,8 @@ void QmlMainWindow::resizeSwapchain()
     quick_vk_format = vk_format;
     quick_sem_value = 0;
     swapchain_size = new_swapchain_size;
+    cached_swapchain_width.storeRelease(new_swapchain_size.width());
+    cached_swapchain_height.storeRelease(new_swapchain_size.height());
     quick_window->setRenderTarget(QQuickRenderTarget());
 }
 
@@ -6404,7 +6434,7 @@ void QmlMainWindow::handleVulkanDeviceLost(const QString &reason)
 {
     handleVulkanRendererFallback(
         tr("Vulkan device lost"),
-        tr("The Vulkan renderer stopped responding. Chiaki-ng will relaunch with OpenGL for this run only.\n\nReason: %1").arg(reason),
+        tr("The Vulkan renderer stopped responding. Chiaki-pd will relaunch with OpenGL for this run only.\n\nReason: %1").arg(reason),
         tr("Vulkan device was lost. OpenGL is being used for this launch only. Reason: %1").arg(reason));
 }
 
@@ -6674,7 +6704,7 @@ void QmlMainWindow::render()
         pl_renderer_flush_cache(placebo_renderer);
 
     const struct pl_render_params *render_params = &pl_render_default_params;
-    const PlaceboUpscaler configured_upscaler = settings->GetPlaceboUpscaler();
+    const PlaceboUpscaler configured_upscaler = static_cast<PlaceboUpscaler>(cached_placebo_upscaler.loadAcquire());
     switch (video_preset) {
     case VideoPreset::Fast:
         render_params = &pl_render_fast_params;
@@ -6738,10 +6768,10 @@ void QmlMainWindow::render()
     const bool mixer_active = params.frame_mixer != nullptr;
     const bool has_settings = settings != nullptr;
     const bool apply_display_target = has_settings && stream_session_active.loadAcquire() != 0;
-    const int target_trc = apply_display_target ? settings->GetDisplayTargetTrc() : 0;
-    const int target_prim = apply_display_target ? settings->GetDisplayTargetPrim() : 0;
-    const int target_peak = apply_display_target ? settings->GetDisplayTargetPeak() : 0;
-    const int target_contrast = apply_display_target ? settings->GetDisplayTargetContrast() : 0;
+    const int target_trc = apply_display_target ? cached_display_target_trc.loadAcquire() : 0;
+    const int target_prim = apply_display_target ? cached_display_target_prim.loadAcquire() : 0;
+    const int target_peak = apply_display_target ? cached_display_target_peak.loadAcquire() : 0;
+    const int target_contrast = apply_display_target ? cached_display_target_contrast.loadAcquire() : 0;
 
     uint64_t ts_pre_update = chiaki_time_now_monotonic_us();
     double refresh_rate = screen() ? screen()->refreshRate() : 60.0;
@@ -7013,7 +7043,7 @@ void QmlMainWindow::render()
             if (surface_renderable && failures >= 60 && failure_duration_us >= 3000000) {
                 handleVulkanRendererFallback(
                     tr("Vulkan renderer stalled"),
-                    tr("The Vulkan swapchain could not recover. Chiaki-ng will relaunch with OpenGL for this run only."),
+                    tr("The Vulkan swapchain could not recover. Chiaki-pd will relaunch with OpenGL for this run only."),
                     tr("Vulkan swapchain failed repeatedly while the window was visible. OpenGL is being used for this launch only."));
             } else {
                 swapchain_recreate_pending.storeRelease(1);
@@ -7534,9 +7564,24 @@ void QmlMainWindow::render()
         const float dst_width = fabsf(pl_rect_w(target_frame.crop));
         const float dst_height = fabsf(pl_rect_h(target_frame.crop));
         if (src_width > 0.0f && src_height > 0.0f) {
-            const float upscale_factor = qMin(dst_width / src_width, dst_height / src_height);
+            const UpscaleTarget target_mode = static_cast<UpscaleTarget>(cached_upscale_target.loadAcquire());
+            float target_upscale_factor = 0.0f;
+            switch (target_mode) {
+            case UpscaleTarget::Res1080p:
+                target_upscale_factor = qMin(1920.0f / src_width, 1080.0f / src_height);
+                break;
+            case UpscaleTarget::Res2K:
+                target_upscale_factor = qMin(2560.0f / src_width, 1440.0f / src_height);
+                break;
+            case UpscaleTarget::Res4K:
+                target_upscale_factor = qMin(3840.0f / src_width, 2160.0f / src_height);
+                break;
+            default:
+                break;
+            }
+            const float upscale_factor = qMax(qMin(dst_width / src_width, dst_height / src_height), target_upscale_factor);
             fsrcnnx_hook = select_spatial_hook(video_preset, configured_upscaler, upscale_factor,
-                                               fsr_hook, fsrcnnx_hook_8, fsrcnnx_hook_16);
+                                               fsr_hook, nis_hook, fsrcnnx_hook_8, fsrcnnx_hook_16);
         }
     }
     const struct pl_hook *active_hooks[] = {fsrcnnx_hook};
@@ -7559,6 +7604,8 @@ void QmlMainWindow::render()
         case VideoPreset::Custom:
             if (fsrcnnx_hook == fsr_hook) {
                 qCDebug(chiakiGui) << "Activating custom upscaler: FSR";
+            } else if (fsrcnnx_hook == nis_hook) {
+                qCDebug(chiakiGui) << "Activating custom upscaler: NIS";
             } else {
                 switch (configured_upscaler) {
                 case PlaceboUpscaler::FSRCNNX8:
@@ -7626,6 +7673,15 @@ void QmlMainWindow::render()
     }
     {
         const qint64 render_after_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+        const qint64 render_us = render_after_us >= render_call_begin_us ? (render_after_us - render_call_begin_us) : 0;
+        const qint64 e2e_us = (render_entry_us_local > 0 && render_after_us >= render_entry_us_local)
+            ? (render_after_us - render_entry_us_local)
+            : render_us;
+        PerfLogger::instance().recordRenderedFrame(
+            render_us,
+            e2e_us,
+            static_cast<int>(fabsf(pl_rect_w(target_frame.crop))),
+            static_cast<int>(fabsf(pl_rect_h(target_frame.crop))));
         if (render_after_us >= render_call_begin_us) {
             logLatencyStats("render_image", render_after_us - render_call_begin_us);
             if (render_entry_us_local > 0 && render_after_us >= render_entry_us_local)

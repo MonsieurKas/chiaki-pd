@@ -16,9 +16,10 @@ DialogView {
     }
     property int selectedConsole: SettingsDialog.Console.PS5
     property bool quitControllerMapping: true
+    property int currentTab: 0
     id: dialog
     title: qsTr("Settings")
-    header: qsTr("* Defaults in () to right of value or marked with (Default)")
+    header: ""
     buttonVisible: false
     function flickContainsItem(flick, item) {
         let current = item;
@@ -89,9 +90,9 @@ DialogView {
     }
     function focusCurrentTabFirstItem() {
         let item = null;
-        switch (bar.currentIndex) {
+        switch (currentTab) {
         case 0: item = disconnectAction; break;
-        case 1: item = hwDecoderCombo; break;
+        case 1: item = upscalerCombo; break;
         case 2: item = consoleSelection; break;
         case 3: item = audioOutDevice; break;
         case 4: item = registerNewButton; break;
@@ -104,7 +105,7 @@ DialogView {
             item.forceActiveFocus(Qt.TabFocusReason);
     }
     function activeSettingsFlick() {
-        switch (bar.currentIndex) {
+        switch (currentTab) {
         case 0: return generalFlick;
         case 1: return videoFlick;
         case 2: return streamFlick;
@@ -136,11 +137,11 @@ DialogView {
             return;
         switch (event.key) {
         case Qt.Key_PageUp:
-            bar.decrementCurrentIndex();
+            currentTab = (currentTab + 8) % 9;
             event.accepted = true;
             break;
         case Qt.Key_PageDown:
-            bar.incrementCurrentIndex();
+            currentTab = (currentTab + 1) % 9;
             event.accepted = true;
             break;
         case Qt.Key_Up:
@@ -165,560 +166,386 @@ DialogView {
     }
 
     Item {
-        TabBar {
-            id: bar
-            anchors {
-                top: parent.top
-                left: parent.left
-                right: parent.right
-                topMargin: 5
-            }
-            TabButton {
-                id: general
-                text: qsTr("General")
-                focusPolicy: Qt.NoFocus
-                Image {
+        RowLayout {
+            anchors.fill: parent
+            spacing: 0
+
+            // Left Navigation Sidebar (Obsidian Spatial Glass)
+            Rectangle {
+                id: sidebar
+                Layout.fillHeight: true
+                Layout.preferredWidth: 252
+                color: "#E6070A13"
+
+                Rectangle {
                     anchors {
-                        left: general.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
+                        top: parent.top
+                        right: parent.right
+                        bottom: parent.bottom
                     }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/l1.svg"
-                    visible: bar.currentIndex == 1
+                    width: 1
+                    color: "#14FFFFFF"
+                }
+
+                ColumnLayout {
+                    anchors {
+                        fill: parent
+                        topMargin: 22
+                        bottomMargin: 18
+                        leftMargin: 14
+                        rightMargin: 14
+                    }
+                    spacing: 4
+
+                    component NavSectionLabel: Label {
+                        Layout.leftMargin: 12
+                        Layout.topMargin: 14
+                        Layout.bottomMargin: 4
+                        font.pixelSize: 10
+                        font.bold: true
+                        font.letterSpacing: 1.6
+                        color: "#475569"
+                    }
+
+                    component NavItem: Rectangle {
+                        property int tabIndex: 0
+                        property string label: ""
+                        property string glyph: "•"
+                        readonly property bool active: dialog.currentTab === tabIndex
+
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 42
+                        radius: 11
+                        color: active ? "#1F0EA5E9" : (navMouse.containsMouse ? "#0EFFFFFF" : "transparent")
+                        border.width: active ? 1 : 0
+                        border.color: "#4838BDF8"
+
+                        Rectangle {
+                            width: 3
+                            radius: 2
+                            anchors {
+                                left: parent.left
+                                top: parent.top
+                                bottom: parent.bottom
+                                topMargin: 9
+                                bottomMargin: 9
+                                leftMargin: 2
+                            }
+                            color: "#38BDF8"
+                            visible: active
+                        }
+
+                        RowLayout {
+                            anchors {
+                                fill: parent
+                                leftMargin: 12
+                                rightMargin: 12
+                            }
+                            spacing: 11
+
+                            Rectangle {
+                                Layout.preferredWidth: 26
+                                Layout.preferredHeight: 26
+                                radius: 8
+                                color: active ? "#2A38BDF8" : "#0DFFFFFF"
+                                border.width: 1
+                                border.color: active ? "#5538BDF8" : "#14FFFFFF"
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: glyph
+                                    font.pixelSize: 13
+                                    color: active ? "#7DD3FC" : (navMouse.containsMouse ? "#E2E8F0" : "#64748B")
+                                }
+                            }
+
+                            Label {
+                                Layout.fillWidth: true
+                                text: label
+                                font.pixelSize: 14
+                                font.weight: active ? Font.DemiBold : Font.Normal
+                                color: active ? "#F8FAFC" : (navMouse.containsMouse ? "#E2E8F0" : "#94A3B8")
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        MouseArea {
+                            id: navMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: dialog.currentTab = tabIndex
+                        }
+                    }
+
+                    NavSectionLabel {
+                        Layout.topMargin: 0
+                        text: qsTr("EXPERIENCE")
+                    }
+                    NavItem { tabIndex: 0; glyph: "◎"; label: qsTr("General") }
+                    NavItem { tabIndex: 1; glyph: "◈"; label: qsTr("Video & Upscaling") }
+                    NavItem { tabIndex: 2; glyph: "▸"; label: qsTr("Stream Quality") }
+                    NavItem { tabIndex: 3; glyph: "♫"; label: qsTr("Audio & Network") }
+
+                    NavSectionLabel { text: qsTr("HARDWARE") }
+                    NavItem { tabIndex: 4; glyph: "▣"; label: qsTr("Consoles") }
+                    NavItem { tabIndex: 5; glyph: "▦"; label: qsTr("Keyboard") }
+                    NavItem { tabIndex: 6; glyph: "❖"; label: qsTr("Controllers") }
+
+                    NavSectionLabel { text: qsTr("SYSTEM") }
+                    NavItem { tabIndex: 7; glyph: "◉"; label: qsTr("Remote / PSN") }
+                    NavItem { tabIndex: 8; glyph: "≡"; label: qsTr("Backup & Logs") }
+
+                    Item { Layout.fillHeight: true }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 36
+                        radius: 10
+                        color: "#0AFFFFFF"
+                        border.width: 1
+                        border.color: "#14FFFFFF"
+
+                        RowLayout {
+                            anchors.centerIn: parent
+                            spacing: 6
+
+                            Image {
+                                width: 18
+                                height: 18
+                                sourceSize: Qt.size(width, height)
+                                source: "qrc:/icons/l1.svg"
+                                opacity: 0.75
+                            }
+                            Image {
+                                width: 18
+                                height: 18
+                                sourceSize: Qt.size(width, height)
+                                source: "qrc:/icons/r1.svg"
+                                opacity: 0.75
+                            }
+                            Label {
+                                text: qsTr("Switch section")
+                                font.pixelSize: 12
+                                color: "#64748B"
+                            }
+                        }
+                    }
                 }
             }
 
-            TabButton {
-                id: video
-                text: qsTr("Video")
-                focusPolicy: Qt.NoFocus
-                Image {
-                    anchors {
-                        right: video.left
-                        verticalCenter: parent.verticalCenter
-                        rightMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/r1.svg"
-                    visible: bar.currentIndex == 0
-                }
-                Image {
-                    anchors {
-                        left: video.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/l1.svg"
-                    visible: bar.currentIndex == 2
-                }
-            }
+            // Right Content Stack
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
 
-            TabButton {
-                id: stream
-                text: qsTr("Stream")
-                focusPolicy: Qt.NoFocus
-                Image {
-                    anchors {
-                        right: stream.left
-                        verticalCenter: parent.verticalCenter
-                        rightMargin: -15
+                StackLayout {
+                    anchors.fill: parent
+                    currentIndex: dialog.currentTab
+                    onCurrentIndexChanged: {
+                        dialog.focusCurrentTabFirstItem()
+                        Qt.callLater(dialog.ensureActiveFocusVisible)
                     }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/r1.svg"
-                    visible: bar.currentIndex == 1
-                }
-                Image {
-                    anchors {
-                        left: stream.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/l1.svg"
-                    visible: bar.currentIndex == 3
-                }
-            }
-
-            TabButton {
-                text: qsTr("Audio/Wifi")
-                id: audio
-                focusPolicy: Qt.NoFocus
-                Image {
-                    anchors {
-                        right: audio.left
-                        verticalCenter: parent.verticalCenter
-                        rightMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/r1.svg"
-                    visible: bar.currentIndex == 2
-                }
-                Image {
-                    anchors {
-                        left: audio.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/l1.svg"
-                    visible: bar.currentIndex == 4
-                }
-            }
-
-            TabButton {
-                text: qsTr("Consoles")
-                id: consoles
-                focusPolicy: Qt.NoFocus
-                Image {
-                    anchors {
-                        right: consoles.left
-                        verticalCenter: parent.verticalCenter
-                        rightMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/r1.svg"
-                    visible: bar.currentIndex == 3
-                }
-                Image {
-                    anchors {
-                        left: consoles.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/l1.svg"
-                    visible: bar.currentIndex == 5
-                }
-            }
-
-            TabButton {
-                text: qsTr("Keys")
-                id: keys
-                focusPolicy: Qt.NoFocus
-                Image {
-                    anchors {
-                        right: keys.left
-                        verticalCenter: parent.verticalCenter
-                        rightMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/r1.svg"
-                    visible: bar.currentIndex == 4
-                }
-                Image {
-                    anchors {
-                        left: keys.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/l1.svg"
-                    visible: bar.currentIndex == 6
-                }
-            }
-
-            TabButton {
-                text: qsTr("Controllers")
-                id: controllers
-                focusPolicy: Qt.NoFocus
-                Image {
-                    anchors {
-                        right: controllers.left
-                        verticalCenter: parent.verticalCenter
-                        rightMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/r1.svg"
-                    visible: bar.currentIndex == 5
-                }
-                Image {
-                    anchors {
-                        left: controllers.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/l1.svg"
-                    visible: bar.currentIndex == 7
-                }
-            }
-
-            TabButton {
-                text: qsTr("Remote")
-                id: remote
-                focusPolicy: Qt.NoFocus
-                Image {
-                    anchors {
-                        right: remote.left
-                        verticalCenter: parent.verticalCenter
-                        rightMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/r1.svg"
-                    visible: bar.currentIndex == 6
-                }
-                Image {
-                    anchors {
-                        left: remote.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/l1.svg"
-                    visible: bar.currentIndex == 8
-                }
-            }
-
-            TabButton {
-                text: qsTr("Config")
-                id: config
-                focusPolicy: Qt.NoFocus
-                Image {
-                    anchors {
-                        left: config.left
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: -15
-                    }
-                    width: 28
-                    height: 28
-                    sourceSize: Qt.size(width, height)
-                    source: "qrc:/icons/r1.svg"
-                    visible: bar.currentIndex == 7
-                }
-            }
-        }
-
-        StackLayout {
-            anchors {
-                top: bar.bottom
-                left: parent.left
-                right: parent.right
-                bottom: parent.bottom
-            }
-            currentIndex: bar.currentIndex
-            onCurrentIndexChanged: {
-                dialog.focusCurrentTabFirstItem()
-                Qt.callLater(dialog.ensureActiveFocusVisible)
-            }
 
             Item {
                 // General
                 Flickable {
                     id: generalFlick
-                    anchors {
-                        fill: parent
-                        topMargin: 20
-                        bottomMargin: 20
-                    }
+                    anchors.fill: parent
                     clip: true
-                    contentWidth: Math.max(width, generalLayout.width)
-                    contentHeight: generalLayout.height
+                    contentWidth: width
+                    contentHeight: generalContainer.implicitHeight + 56
                     flickableDirection: Flickable.AutoFlickIfNeeded
                     ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AlwaysOn
+                        policy: ScrollBar.AsNeeded
                         visible: generalFlick.contentHeight > generalFlick.height
                     }
-                    ColumnLayout {
-                        id: generalLayout
-                        anchors {
-                            top: parent.top
-                            horizontalCenter: parent.horizontalCenter
-                        }
-                        spacing: 10
-                        GridLayout {
-                            Layout.alignment: Qt.AlignHCenter
-                            columns: 3
-                            rowSpacing: 5
-                            columnSpacing: 20
 
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("Action On Disconnect:")
+                    Item {
+                        id: generalContainer
+                        width: generalFlick.width
+                        implicitHeight: generalColumn.implicitHeight
+
+                        ColumnLayout {
+                            id: generalColumn
+                            anchors {
+                                top: parent.top
+                                horizontalCenter: parent.horizontalCenter
+                                topMargin: 28
                             }
+                            width: Math.min(parent.width - 64, 820)
+                            spacing: 18
 
-                        C.ComboBox {
-                            id: disconnectAction
-                            Layout.preferredWidth: 400
-                            firstInFocusChain: true
-                            model: [qsTr("Do Nothing"), qsTr("Enter Sleep Mode"), qsTr("Ask")]
-                            currentIndex: Chiaki.settings.disconnectAction
-                            onActivated: index => Chiaki.settings.disconnectAction = index
-                        }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
 
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("(Ask)")
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Action On Suspend:")
-                        }
-
-                        C.ComboBox {
-                            Layout.preferredWidth: 400
-                            model: [qsTr("Do Nothing"), qsTr("Enter Sleep Mode")]
-                            currentIndex: Chiaki.settings.suspendAction
-                            onActivated: index => Chiaki.settings.suspendAction = index
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("(Do Nothing)")
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Steam Deck Haptics:")
-                            visible: (typeof Chiaki.settings.steamDeckHaptics !== "undefined")
-                        }
-
-                        C.CheckBox {
-                            text: qsTr("True haptics for SteamDeck, better quality but noisier")
-                            checked: {
-                                if(typeof Chiaki.settings.steamDeckHaptics !== "undefined")
-                                    Chiaki.settings.steamDeckHaptics
-                                else
-                                    false
-                            }
-                            onToggled: Chiaki.settings.steamDeckHaptics = checked
-                            visible: (typeof Chiaki.settings.steamDeckHaptics !== "undefined")
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("(Unchecked)")
-                            visible: (typeof Chiaki.settings.steamDeckHaptics !== "undefined")
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Steam Deck Vertical:")
-                            visible: typeof Chiaki.settings.verticalDeck !== "undefined"
-                        }
-
-                        C.CheckBox {
-                            text: qsTr("Use Steam Deck in vertical orientation (motion controls)")
-                            checked: {
-                                if(typeof Chiaki.settings.verticalDeck !== "undefined")
-                                    Chiaki.settings.verticalDeck
-                                else
-                                    false
-                            }
-                            onToggled: Chiaki.settings.verticalDeck = checked
-                            visible: typeof Chiaki.settings.verticalDeck !== "undefined"
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("(Unchecked)")
-                            visible: typeof Chiaki.settings.verticalDeck !== "undefined"
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Audio/Video:")
-                        }
-
-                        C.ComboBox {
-                            Layout.preferredWidth: 400
-                            model: [qsTr("Audio and Video Enabled"), qsTr("Audio Disabled"), qsTr("Video Disabled"), qsTr("Audio and Video Disabled")]
-                            currentIndex: Chiaki.settings.audioVideoDisabled
-                            onActivated: index => Chiaki.settings.audioVideoDisabled = index
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("(Audio and Video Enabled)")
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Log Directory:")
-                        }
-
-                        Label {
-                            Layout.maximumWidth: 600
-                            text: Chiaki.settings.logDirectory
-                            verticalAlignment: Text.AlignVCenter
-                            fontSizeMode: Text.HorizontalFit
-                            minimumPixelSize: 10
-
-                            C.Button {
-                                id: openButton
-                                anchors {
-                                    left: parent.left
-                                    verticalCenter: parent.verticalCenter
-                                    leftMargin: parent.paintedWidth + 20
+                                Label {
+                                    text: qsTr("General")
+                                    font.pixelSize: 24
+                                    font.bold: true
+                                    color: "#f8fafc"
                                 }
-                                text: qsTr("Open")
-                                onClicked: Qt.openUrlExternally("file://" + parent.text);
-                                Material.roundedScale: Material.SmallScale
-                            }
-                        }
-                        Label {
-
-                        }
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Streamer Mode (Hides Info)")
-                        }
-                        C.CheckBox {
-                            id: streamerMode
-                            checked: Chiaki.settings.streamerMode
-                            onToggled: Chiaki.settings.streamerMode = !Chiaki.settings.streamerMode
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("(Unchecked)")
-                        }
-
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Stream Menu Shortcut Enabled")
-                        }
-                        C.CheckBox {
-                            id: streamMenu
-                            checked: Chiaki.settings.streamMenuEnabled
-                            onToggled: Chiaki.settings.streamMenuEnabled = !Chiaki.settings.streamMenuEnabled
-                            KeyNavigation.priority: KeyNavigation.BeforeItem
-                            KeyNavigation.up: streamerMode
-                            KeyNavigation.left: streamMenu
-                            KeyNavigation.right: streamMenu
-                            KeyNavigation.down: {
-                                if(streamMenuShortcut1.visible)
-                                    streamMenuShortcut1
-                                else
-                                    streamMenu
-                            }
-                        }
-
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("(Checked)")
-                            }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            visible: Chiaki.settings.streamMenuEnabled
-                            Layout.alignment: Qt.AlignHCenter
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("Stream Menu Combo:")
+                                Label {
+                                    text: qsTr("Session behavior, quick shortcuts, privacy, and diagnostic logs")
+                                    font.pixelSize: 14
+                                    color: "#64748b"
+                                }
                             }
 
-                        C.ComboBox {
-                            id: streamMenuShortcut1
-                            implicitContentWidthPolicy: ComboBox.WidestText
-                            firstInFocusChain: false
-                            model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
-                            currentIndex: Chiaki.settings.streamMenuShortcut1
-                            onActivated: index => Chiaki.settings.streamMenuShortcut1 = index
-                            KeyNavigation.priority: {
-                                if(!popup.visible)
-                                    KeyNavigation.BeforeItem
-                                else
-                                    KeyNavigation.AfterItem
-                            }
-                            KeyNavigation.up: streamMenu
-                            KeyNavigation.down: streamMenuShortcut1
-                            KeyNavigation.left: streamMenuShortcut1
-                            KeyNavigation.right: streamMenuShortcut2
-                        }
+                            C.SettingsCard {
+                                title: qsTr("Session & Power")
+                                subtitle: qsTr("Control what happens to your console when you leave or pause Remote Play")
 
-                        C.ComboBox {
-                            id: streamMenuShortcut2
-                            implicitContentWidthPolicy: ComboBox.WidestText
-                            firstInFocusChain: false
-                            model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
-                            currentIndex: Chiaki.settings.streamMenuShortcut2
-                            onActivated: index => Chiaki.settings.streamMenuShortcut2 = index
-                            KeyNavigation.priority: {
-                                if(!popup.visible)
-                                    KeyNavigation.BeforeItem
-                                else
-                                    KeyNavigation.AfterItem
-                            }
-                            KeyNavigation.up: streamMenu
-                            KeyNavigation.down: streamMenuShortcut2
-                            KeyNavigation.left: streamMenuShortcut1
-                            KeyNavigation.right: streamMenuShortcut3
-                        }
+                                C.SettingsRow {
+                                    showDivider: false
+                                    title: qsTr("Action on Disconnect")
+                                    description: qsTr("Choose whether to prompt or put the console to sleep when ending a session")
 
-                        C.ComboBox {
-                            id: streamMenuShortcut3
-                            implicitContentWidthPolicy: ComboBox.WidestText
-                            firstInFocusChain: false
-                            model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
-                            currentIndex: Chiaki.settings.streamMenuShortcut3
-                            onActivated: index => Chiaki.settings.streamMenuShortcut3 = index
-                            KeyNavigation.priority: {
-                                if(!popup.visible)
-                                    KeyNavigation.BeforeItem
-                                else
-                                    KeyNavigation.AfterItem
-                            }
-                            KeyNavigation.up: streamMenu
-                            KeyNavigation.down: streamMenuShortcut3
-                            KeyNavigation.left: streamMenuShortcut2
-                            KeyNavigation.right: streamMenuShortcut4
-                        }
+                                    C.ComboBox {
+                                        id: disconnectAction
+                                        Layout.preferredWidth: 260
+                                        firstInFocusChain: true
+                                        model: [qsTr("Do Nothing"), qsTr("Enter Sleep Mode"), qsTr("Ask")]
+                                        currentIndex: Chiaki.settings.disconnectAction
+                                        onActivated: index => Chiaki.settings.disconnectAction = index
+                                    }
+                                }
 
-                        C.ComboBox {
-                            id: streamMenuShortcut4
-                            implicitContentWidthPolicy: ComboBox.WidestText
-                            firstInFocusChain: false
-                            model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
-                            currentIndex: Chiaki.settings.streamMenuShortcut4
-                            onActivated: index => Chiaki.settings.streamMenuShortcut4 = index
-                            KeyNavigation.priority: {
-                                if(!popup.visible)
-                                    KeyNavigation.BeforeItem
-                                else
-                                    KeyNavigation.AfterItem
-                            }
-                            KeyNavigation.up: streamMenu
-                            KeyNavigation.down: streamMenuShortcut4
-                            KeyNavigation.left: streamMenuShortcut3
-                            KeyNavigation.right: streamMenuShortcut4
-                        }
+                                C.SettingsRow {
+                                    title: qsTr("Action on Suspend")
+                                    description: qsTr("Behavior when this device goes to sleep during a stream")
 
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("(L1+R1+L3+R3)")
+                                    C.ComboBox {
+                                        Layout.preferredWidth: 260
+                                        model: [qsTr("Do Nothing"), qsTr("Enter Sleep Mode")]
+                                        currentIndex: Chiaki.settings.suspendAction
+                                        onActivated: index => Chiaki.settings.suspendAction = index
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Audio & Video Streams")
+                                    description: qsTr("Disable video or audio output for controller-only or headless setups")
+
+                                    C.ComboBox {
+                                        Layout.preferredWidth: 260
+                                        model: [qsTr("Audio and Video Enabled"), qsTr("Audio Disabled"), qsTr("Video Disabled"), qsTr("Audio and Video Disabled")]
+                                        currentIndex: Chiaki.settings.audioVideoDisabled
+                                        onActivated: index => Chiaki.settings.audioVideoDisabled = index
+                                    }
+                                }
+                            }
+
+                            C.SettingsCard {
+                                title: qsTr("Privacy & Shortcuts")
+
+                                C.SettingsRow {
+                                    showDivider: false
+                                    title: qsTr("Streamer Mode")
+                                    description: qsTr("Masks IP addresses, console IDs, and PSN URLs in the interface")
+
+                                    C.CheckBox {
+                                        id: streamerMode
+                                        checked: Chiaki.settings.streamerMode
+                                        onToggled: Chiaki.settings.streamerMode = !Chiaki.settings.streamerMode
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("In-Stream Menu Shortcut")
+                                    description: qsTr("Hold a controller button combo during a stream to open the quick overlay")
+
+                                    C.CheckBox {
+                                        id: streamMenu
+                                        checked: Chiaki.settings.streamMenuEnabled
+                                        onToggled: Chiaki.settings.streamMenuEnabled = !Chiaki.settings.streamMenuEnabled
+                                        KeyNavigation.priority: KeyNavigation.BeforeItem
+                                        KeyNavigation.up: streamerMode
+                                        KeyNavigation.left: streamMenu
+                                        KeyNavigation.right: streamMenu
+                                        KeyNavigation.down: streamMenuShortcut1.visible ? streamMenuShortcut1 : streamMenu
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    visible: Chiaki.settings.streamMenuEnabled
+                                    title: qsTr("Menu Button Combo")
+                                    description: qsTr("Default: L1 + R1 + L3 + R3")
+
+                                    GridLayout {
+                                        columns: 2
+                                        rowSpacing: 8
+                                        columnSpacing: 8
+
+                                        C.ComboBox {
+                                            id: streamMenuShortcut1
+                                            Layout.preferredWidth: 145
+                                            model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
+                                            currentIndex: Chiaki.settings.streamMenuShortcut1
+                                            onActivated: index => Chiaki.settings.streamMenuShortcut1 = index
+                                        }
+                                        C.ComboBox {
+                                            id: streamMenuShortcut2
+                                            Layout.preferredWidth: 145
+                                            model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
+                                            currentIndex: Chiaki.settings.streamMenuShortcut2
+                                            onActivated: index => Chiaki.settings.streamMenuShortcut2 = index
+                                        }
+                                        C.ComboBox {
+                                            id: streamMenuShortcut3
+                                            Layout.preferredWidth: 145
+                                            model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
+                                            currentIndex: Chiaki.settings.streamMenuShortcut3
+                                            onActivated: index => Chiaki.settings.streamMenuShortcut3 = index
+                                        }
+                                        C.ComboBox {
+                                            id: streamMenuShortcut4
+                                            Layout.preferredWidth: 145
+                                            model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
+                                            currentIndex: Chiaki.settings.streamMenuShortcut4
+                                            onActivated: index => Chiaki.settings.streamMenuShortcut4 = index
+                                        }
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    visible: (typeof Chiaki.settings.steamDeckHaptics !== "undefined")
+                                    title: qsTr("Steam Deck True Haptics")
+                                    description: qsTr("Higher fidelity haptics for Steam Deck (slightly louder)")
+
+                                    C.CheckBox {
+                                        checked: (typeof Chiaki.settings.steamDeckHaptics !== "undefined") ? Chiaki.settings.steamDeckHaptics : false
+                                        onToggled: Chiaki.settings.steamDeckHaptics = checked
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    visible: (typeof Chiaki.settings.verticalDeck !== "undefined")
+                                    title: qsTr("Steam Deck Vertical Orientation")
+                                    description: qsTr("Adjust motion controls for vertical handheld play")
+
+                                    C.CheckBox {
+                                        checked: (typeof Chiaki.settings.verticalDeck !== "undefined") ? Chiaki.settings.verticalDeck : false
+                                        onToggled: Chiaki.settings.verticalDeck = checked
+                                    }
+                                }
+                            }
+
+                            C.SettingsCard {
+                                title: qsTr("Diagnostics")
+
+                                C.SettingsRow {
+                                    showDivider: false
+                                    title: qsTr("Log Directory")
+                                    description: Chiaki.settings.logDirectory
+
+                                    C.Button {
+                                        id: openButton
+                                        text: qsTr("Open Folder")
+                                        onClicked: Qt.openUrlExternally("file://" + Chiaki.settings.logDirectory)
+                                    }
+                                }
                             }
                         }
                     }
@@ -729,353 +556,405 @@ DialogView {
                 // Video
                 Flickable {
                     id: videoFlick
-                    anchors {
-                        fill: parent
-                        topMargin: 20
-                        bottomMargin: 20
-                    }
+                    anchors.fill: parent
                     clip: true
-                    contentWidth: Math.max(width, videoGrid.width)
-                    contentHeight: videoGrid.height
+                    contentWidth: width
+                    contentHeight: videoContainer.implicitHeight + 56
                     flickableDirection: Flickable.AutoFlickIfNeeded
                     ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AlwaysOn
+                        policy: ScrollBar.AsNeeded
                         visible: videoFlick.contentHeight > videoFlick.height
                     }
-                    GridLayout {
-                        id: videoGrid
-                        anchors {
-                            top: parent.top
-                            horizontalCenter: parent.horizontalCenter
-                        }
-                        columns: 3
-                        rowSpacing: 10
-                        columnSpacing: 20
 
-                        Label {
-                            Layout.alignment: Qt.AlignRight
-                            text: qsTr("Hardware Decoder:")
-                        }
+                    Item {
+                        id: videoContainer
+                        width: videoFlick.width
+                        implicitHeight: videoColumn.implicitHeight
 
-                    RowLayout {
-                        Layout.preferredWidth: 400
-                        spacing: 12
+                        ColumnLayout {
+                            id: videoColumn
+                            anchors {
+                                top: parent.top
+                                horizontalCenter: parent.horizontalCenter
+                                topMargin: 28
+                            }
+                            width: Math.min(parent.width - 64, 820)
+                            spacing: 18
 
-                        C.ComboBox {
-                            id: hwDecoderCombo
-                            Layout.preferredWidth: 220
-                            model: Chiaki.settings.availableDecoders
-                            currentIndex: Math.max(0, model.indexOf(Chiaki.settings.decoder))
-                            KeyNavigation.priority: KeyNavigation.BeforeItem
-                            KeyNavigation.up: hwDecoderCombo
-                            KeyNavigation.right: zeroCopyCheck
-                            KeyNavigation.down: windowTypeCombo
-                            onActivated: (index) => Chiaki.settings.decoder = index ? model[index] : ""
-                        }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
 
-                        Label {
-                            text: qsTr("Zero-Copy")
-                        }
+                                Label {
+                                    text: qsTr("Video & Upscaling")
+                                    font.pixelSize: 24
+                                    font.bold: true
+                                    color: "#f8fafc"
+                                }
+                                Label {
+                                    text: qsTr("Super resolution upscaling, display behavior, and hardware decoding")
+                                    font.pixelSize: 14
+                                    color: "#64748b"
+                                }
+                            }
 
-                        C.CheckBox {
-                            id: zeroCopyCheck
-                            KeyNavigation.priority: KeyNavigation.BeforeItem
-                            KeyNavigation.up: zeroCopyCheck
-                            KeyNavigation.left: hwDecoderCombo
-                            KeyNavigation.down: windowTypeCombo
-                            checked: Chiaki.settings.useZeroCopy
-                            onToggled: Chiaki.settings.useZeroCopy = checked
-                        }
-                    }
+                            C.SettingsCard {
+                                title: qsTr("Upscaling & Super Resolution")
+                                subtitle: qsTr("Sharpen and upscale 720p/1080p Remote Play streams to 2K or 4K")
+                                accentBorder: true
+                                badgeText: {
+                                    const targets = ["Auto", "1080p", "2K", "4K"];
+                                    const t = targets[Chiaki.settings.upscaleTarget] || "Auto";
+                                    if (Chiaki.settings.placeboUpscaler === 15) return t + " • RTX VSR";
+                                    if (Chiaki.settings.placeboUpscaler === 14) return t + " • NIS";
+                                    if (Chiaki.settings.placeboUpscaler === 11) return t + " • FSR";
+                                    if (Chiaki.settings.placeboUpscaler === 12 || Chiaki.settings.placeboUpscaler === 13) return t + " • FSRCNNX";
+                                    return t;
+                                }
 
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(Auto)")
-                    }
+                                C.SettingsRow {
+                                    showDivider: false
+                                    title: qsTr("Upscaler")
+                                    description: qsTr("Choose NVIDIA Image Scaling (fast Vulkan), RTX VSR (NVIDIA AI), FSR, or classic filters")
 
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Window Type:")
-                    }
+                                    C.ComboBox {
+                                        id: upscalerCombo
+                                        Layout.preferredWidth: 320
+                                        firstInFocusChain: true
+                                        model: [
+                                            qsTr("Custom"),
+                                            qsTr("Nearest"),
+                                            qsTr("Bilinear"),
+                                            qsTr("Oversample"),
+                                            qsTr("Bicubic"),
+                                            qsTr("Gaussian"),
+                                            qsTr("Catmull Rom"),
+                                            qsTr("Lanczos"),
+                                            qsTr("EwaLanczos"),
+                                            qsTr("EwaLanczosSharp"),
+                                            qsTr("EwaLanczosSharpest"),
+                                            qsTr("FSR"),
+                                            qsTr("FSRCNNX x2 8-0-4-1"),
+                                            qsTr("FSRCNNX x2 16-0-4-1"),
+                                            qsTr("NIS (NVIDIA Image Scaling)"),
+                                            qsTr("RTX Video Super Resolution (Windows)")
+                                        ]
+                                        currentIndex: Chiaki.settings.placeboUpscaler
+                                        onActivated: (index) => {
+                                            Chiaki.settings.placeboUpscaler = index;
+                                            if (index >= 11) {
+                                                Chiaki.settings.videoPreset = 5;
+                                                Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Custom;
+                                            }
+                                        }
+                                    }
+                                }
 
-                    C.ComboBox {
-                        id: windowTypeCombo
-                        Layout.preferredWidth: 400
-                        popup.width: 500
-                        model: [qsTr("Stream Resolution"), qsTr("Custom Resolution"), qsTr("Adjust Resolution Manually"), qsTr("Fullscreen"), qsTr("Zoom [adjust zoom using slider in stream menu]"), qsTr("Stretch")]
-                        currentIndex: Chiaki.settings.windowType
-                        onActivated: (index) => Chiaki.settings.windowType = index;
-                    }
+                                C.SettingsRow {
+                                    title: qsTr("Target Resolution")
+                                    description: qsTr("Pick 2K (2560×1440) or 4K to force supersampled upscaling even in windowed mode")
 
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(Fullscreen)")
-                    }
+                                    C.ComboBox {
+                                        id: upscaleTargetCombo
+                                        Layout.preferredWidth: 320
+                                        model: [
+                                            qsTr("Auto (Window Size)"),
+                                            qsTr("1080p (1920×1080)"),
+                                            qsTr("2K / QHD (2560×1440)"),
+                                            qsTr("4K / UHD (3840×2160)")
+                                        ]
+                                        currentIndex: Chiaki.settings.upscaleTarget
+                                        onActivated: (index) => {
+                                            Chiaki.settings.upscaleTarget = index;
+                                        }
+                                    }
+                                }
 
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Custom Resolution Width")
-                        visible: Chiaki.settings.windowType == 1
-                    }
+                                C.SettingsRow {
+                                    title: qsTr("Render Quality Preset")
+                                    description: qsTr("Automatically switches to Custom when a dedicated upscaler is selected")
 
-                    C.TextField {
-                        id: customResolutionWidth
-                        Layout.preferredWidth: 400
-                        visible: Chiaki.settings.windowType == 1
-                        text: Chiaki.settings.customResolutionWidth
-                        Material.accent: text && !validate() ? Material.Red : undefined
-                        onEditingFinished: {
-                            if (validate()) {
-                                Chiaki.settings.customResolutionWidth = parseInt(text);
-                            } else {
-                                Chiaki.settings.customResolutionWidth = 0;
-                                text = "";
+                                    C.ComboBox {
+                                        Layout.preferredWidth: 320
+                                        model: [qsTr("Fast"), qsTr("Default"), qsTr("High Quality"), qsTr("High Quality + Spatial Upscaling"), qsTr("High Quality + Advanced Spatial Upscaling"), qsTr("Custom")]
+                                        currentIndex: Chiaki.settings.videoPreset
+                                        onActivated: (index) => {
+                                            Chiaki.settings.videoPreset = index;
+                                            switch (index) {
+                                            case 0: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Fast; break;
+                                            case 1: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Default; break;
+                                            case 2: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.HighQuality; break;
+                                            case 3: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.HighQualitySpatial; break;
+                                            case 4: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.HighQualityAdvancedSpatial; break;
+                                            case 5: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Custom; break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            C.SettingsCard {
+                                title: qsTr("Display & Window")
+
+                                C.SettingsRow {
+                                    showDivider: false
+                                    title: qsTr("Window Mode")
+                                    description: qsTr("How the video stream fits your screen or window")
+
+                                    C.ComboBox {
+                                        id: windowTypeCombo
+                                        Layout.preferredWidth: 320
+                                        popup.width: 440
+                                        model: [qsTr("Stream Resolution"), qsTr("Custom Resolution"), qsTr("Adjust Resolution Manually"), qsTr("Fullscreen"), qsTr("Zoom [adjust zoom using slider in stream menu]"), qsTr("Stretch")]
+                                        currentIndex: Chiaki.settings.windowType
+                                        onActivated: (index) => Chiaki.settings.windowType = index
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    visible: Chiaki.settings.windowType == 1
+                                    title: qsTr("Custom Window Size")
+                                    description: qsTr("Width × Height in pixels (default 1920 × 1080)")
+
+                                    RowLayout {
+                                        spacing: 8
+                                        C.TextField {
+                                            id: customResolutionWidth
+                                            Layout.preferredWidth: 110
+                                            text: Chiaki.settings.customResolutionWidth
+                                            Material.accent: text && !validate() ? Material.Red : undefined
+                                            onEditingFinished: {
+                                                if (validate()) {
+                                                    Chiaki.settings.customResolutionWidth = parseInt(text);
+                                                } else {
+                                                    Chiaki.settings.customResolutionWidth = 0;
+                                                    text = "";
+                                                }
+                                            }
+                                            function validate() {
+                                                var num = parseInt(text);
+                                                return num >= 0 && num <= 9999;
+                                            }
+                                        }
+                                        Label {
+                                            text: "×"
+                                            color: "#64748b"
+                                        }
+                                        C.TextField {
+                                            id: customResolutionHeight
+                                            Layout.preferredWidth: 110
+                                            text: Chiaki.settings.customResolutionHeight
+                                            Material.accent: text && !validate() ? Material.Red : undefined
+                                            onEditingFinished: {
+                                                if (validate()) {
+                                                    Chiaki.settings.customResolutionHeight = parseInt(text);
+                                                } else {
+                                                    Chiaki.settings.customResolutionHeight = 0;
+                                                    text = "";
+                                                }
+                                            }
+                                            function validate() {
+                                                var num = parseInt(text);
+                                                return num >= 0 && num <= 9999;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Double-Click Fullscreen")
+                                    description: qsTr("Toggle fullscreen mode when double-clicking the video window")
+
+                                    C.CheckBox {
+                                        checked: Chiaki.settings.fullscreenDoubleClick
+                                        onToggled: Chiaki.settings.fullscreenDoubleClick = checked
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Hide Cursor During Stream")
+                                    description: qsTr("Automatically hide the mouse pointer while streaming")
+
+                                    C.CheckBox {
+                                        checked: Chiaki.settings.hideCursor
+                                        onToggled: Chiaki.settings.hideCursor = !Chiaki.settings.hideCursor
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Vertical Sync (VSync)")
+                                    description: qsTr("Eliminates screen tearing; uncheck for lowest input latency")
+
+                                    C.CheckBox {
+                                        checked: Chiaki.settings.vSyncEnabled
+                                        onClicked: {
+                                            Chiaki.settings.vSyncEnabled = checked
+                                            if (Chiaki.window.runtimeRendererBackend === 1 && Chiaki.settings.restartApplication())
+                                                Qt.quit()
+                                        }
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Display Color & HDR Calibration")
+                                    description: qsTr("Configure brightness, peak nits, gamut, and tone mapping")
+
+                                    C.Button {
+                                        id: displaySettings
+                                        text: qsTr("Configure")
+                                        onClicked: root.showDisplaySettingsDialog()
+                                        lastInFocusChain: true
+                                    }
+                                }
+                            }
+
+                            C.SettingsCard {
+                                title: qsTr("Advanced Rendering & Decoder")
+                                subtitle: qsTr("Hardware video decoder, graphics backend, and frame pacing")
+                                badgeText: qsTr("Advanced")
+                                collapsible: true
+                                expanded: false
+
+                                C.SettingsRow {
+                                    showDivider: false
+                                    title: qsTr("Hardware Decoder")
+                                    description: qsTr("Auto selects d3d11va when using RTX VSR, or Vulkan/CUDA otherwise")
+
+                                    RowLayout {
+                                        spacing: 14
+                                        C.ComboBox {
+                                            id: hwDecoderCombo
+                                            Layout.preferredWidth: 180
+                                            model: Chiaki.settings.availableDecoders
+                                            currentIndex: Math.max(0, model.indexOf(Chiaki.settings.decoder))
+                                            onActivated: (index) => Chiaki.settings.decoder = index ? model[index] : ""
+                                        }
+                                        C.CheckBox {
+                                            id: zeroCopyCheck
+                                            text: qsTr("Zero-Copy")
+                                            checked: Chiaki.settings.useZeroCopy
+                                            onToggled: Chiaki.settings.useZeroCopy = checked
+                                        }
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Renderer Backend")
+                                    description: qsTr("Vulkan is recommended; switch to OpenGL if you hit driver issues (requires restart)")
+
+                                    C.ComboBox {
+                                        Layout.preferredWidth: 220
+                                        model: [qsTr("Vulkan"), qsTr("OpenGL")]
+                                        currentIndex: Chiaki.settings.rendererBackend
+                                        onActivated: (index) => {
+                                            if (index === Chiaki.settings.rendererBackend)
+                                                return;
+                                            Chiaki.settings.rendererBackend = index;
+                                            if (Chiaki.settings.restartApplication())
+                                                Qt.quit();
+                                        }
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    visible: Chiaki.settings.rendererBackend == 0
+                                    title: qsTr("Vulkan Deferred Swap")
+                                    description: qsTr("Defers swapchain presentation off the main render pass")
+
+                                    C.CheckBox {
+                                        checked: Chiaki.settings.vulkanDeferredSwap
+                                        onToggled: Chiaki.settings.vulkanDeferredSwap = checked
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Frame Delivery")
+                                    description: qsTr("Direct Mapping minimizes latency; Frame Queue enables frame mixing")
+
+                                    C.ComboBox {
+                                        Layout.preferredWidth: 220
+                                        model: [qsTr("Direct Mapping"), qsTr("Frame Queue")]
+                                        currentIndex: Chiaki.settings.directFrameMapping ? 0 : 1
+                                        onActivated: (index) => {
+                                            const direct = index === 0;
+                                            if (direct === Chiaki.settings.directFrameMapping)
+                                                return;
+                                            Chiaki.settings.directFrameMapping = direct;
+                                            if (Chiaki.settings.restartApplication())
+                                                Qt.quit();
+                                        }
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    visible: !Chiaki.settings.directFrameMapping
+                                    title: qsTr("Frame Mixer")
+                                    description: qsTr("Temporal frame blending when display refresh differs from stream FPS")
+
+                                    C.ComboBox {
+                                        Layout.preferredWidth: 220
+                                        model: [qsTr("None"), qsTr("Oversample"), qsTr("Hermite"), qsTr("Linear"), qsTr("Cubic")]
+                                        enabled: !Chiaki.settings.directFrameMapping
+                                        currentIndex: Chiaki.settings.directFrameMapping ? 0 : Chiaki.settings.placeboFrameMixer
+                                        onActivated: index => Chiaki.settings.placeboFrameMixer = index
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    visible: Chiaki.window.videoPreset == ChiakiWindow.VideoPreset.Custom
+                                    title: qsTr("Custom libplacebo Shaders & Filters")
+                                    description: qsTr("Fine-tune debanding, deinterlacing, color mapping, and downscalers")
+
+                                    C.Button {
+                                        id: customRendererSettings
+                                        text: qsTr("Open Advanced")
+                                        onClicked: root.showPlaceboSettingsDialog()
+                                    }
+                                }
                             }
                         }
-                        function validate() {
-                            var num = parseInt(text);
-                            return num >= 0 && num <= 9999;
-                        }
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(1920)")
-                        visible: Chiaki.settings.windowType == 1
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Custom Resolution Height")
-                        visible: Chiaki.settings.windowType == 1
-                    }
-
-                    C.TextField {
-                        id: customResolutionHeight
-                        Layout.preferredWidth: 400
-                        visible: Chiaki.settings.windowType == 1
-                        text: Chiaki.settings.customResolutionHeight
-                        Material.accent: text && !validate() ? Material.Red : undefined
-                        onEditingFinished: {
-                            if (validate()) {
-                                Chiaki.settings.customResolutionHeight = parseInt(text);
-                            } else {
-                                Chiaki.settings.customResolutionHeight = 0;
-                                text = "";
-                            }
-                        }
-                        function validate() {
-                            var num = parseInt(text);
-                            return num >= 0 && num <= 9999;
-                        }
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(1080)")
-                        visible: Chiaki.settings.windowType == 1
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Toggle Fullscreen on Double-click:")
-                    }
-
-                    C.CheckBox {
-                        checked: Chiaki.settings.fullscreenDoubleClick
-                        onToggled: Chiaki.settings.fullscreenDoubleClick = checked
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(Unchecked)")
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Hide Cursor during Stream")
-                    }
-                    C.CheckBox {
-                        checked: Chiaki.settings.hideCursor
-                        onToggled: Chiaki.settings.hideCursor = !Chiaki.settings.hideCursor
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(Checked)")
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Vertical Sync:")
-                    }
-
-                    C.CheckBox {
-                        checked: Chiaki.settings.vSyncEnabled
-                        onClicked: {
-                            Chiaki.settings.vSyncEnabled = checked
-                            if (Chiaki.window.runtimeRendererBackend === 1 && Chiaki.settings.restartApplication())
-                                Qt.quit()
-                        }
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(Unchecked)")
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Render Preset:")
-                    }
-
-                    C.ComboBox {
-                        Layout.preferredWidth: 520
-                        model: [qsTr("Fast"), qsTr("Default"), qsTr("High Quality"), qsTr("High Quality + Spatial Upscaling"), qsTr("High Quality + Advanced Spatial Upscaling"), qsTr("Custom")]
-                        currentIndex: Chiaki.settings.videoPreset
-                        onActivated: (index) => {
-                            Chiaki.settings.videoPreset = index;
-                            switch (index) {
-                            case 0: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Fast; break;
-                            case 1: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Default; break;
-                            case 2: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.HighQuality; break;
-                            case 3: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.HighQualitySpatial; break;
-                            case 4: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.HighQualityAdvancedSpatial; break;
-                            case 5: Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Custom; break;
-                            }
-                        }
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(High Quality)")
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Frame Delivery:")
-                    }
-
-                    C.ComboBox {
-                        Layout.preferredWidth: 400
-                        model: [qsTr("Direct Mapping"), qsTr("Frame Queue")]
-                        currentIndex: Chiaki.settings.directFrameMapping ? 0 : 1
-                        onActivated: (index) => {
-                            const direct = index === 0;
-                            if (direct === Chiaki.settings.directFrameMapping)
-                                return;
-                            Chiaki.settings.directFrameMapping = direct;
-                            if (Chiaki.settings.restartApplication())
-                                Qt.quit();
-                        }
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(Direct Mapping)")
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Frame Mixer:")
-                    }
-
-                    C.ComboBox {
-                        Layout.preferredWidth: 400
-                        model: [qsTr("None"), qsTr("Oversample"), qsTr("Hermite"), qsTr("Linear"), qsTr("Cubic")]
-                        enabled: !Chiaki.settings.directFrameMapping
-                        currentIndex: Chiaki.settings.directFrameMapping ? 0 : Chiaki.settings.placeboFrameMixer
-                        onActivated: index => Chiaki.settings.placeboFrameMixer = index
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(None)")
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Renderer Backend:")
-                    }
-
-                    C.ComboBox {
-                        Layout.preferredWidth: 400
-                        model: [qsTr("Vulkan"), qsTr("OpenGL")]
-                        currentIndex: Chiaki.settings.rendererBackend
-                        onActivated: (index) => {
-                            if (index === Chiaki.settings.rendererBackend)
-                                return;
-                            Chiaki.settings.rendererBackend = index;
-                            if (Chiaki.settings.restartApplication())
-                                Qt.quit();
-                        }
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(Vulkan)")
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Vulkan Deferred Swap:")
-                        visible: Chiaki.settings.rendererBackend == 0
-                    }
-
-                    C.CheckBox {
-                        checked: Chiaki.settings.vulkanDeferredSwap
-                        onToggled: Chiaki.settings.vulkanDeferredSwap = checked
-                        visible: Chiaki.settings.rendererBackend == 0
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("(Unchecked)")
-                        visible: Chiaki.settings.rendererBackend == 0
-                    }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Custom Renderer Settings")
-                        visible: Chiaki.window.videoPreset == ChiakiWindow.VideoPreset.Custom
-                    }
-
-                    C.Button {
-                        id: customRendererSettings
-                        text: qsTr("Open")
-                        onClicked: root.showPlaceboSettingsDialog()
-                        Material.roundedScale: Material.SmallScale
-                        visible: Chiaki.window.videoPreset == ChiakiWindow.VideoPreset.Custom
-                    }
-
-                    Label { visible: Chiaki.window.videoPreset == ChiakiWindow.VideoPreset.Custom }
-
-                    Label {
-                        Layout.alignment: Qt.AlignRight
-                        text: qsTr("Display Settings")
-                    }
-
-                    C.Button {
-                        id: displaySettings
-                        text: qsTr("Open")
-                        onClicked: root.showDisplaySettingsDialog()
-                        Material.roundedScale: Material.SmallScale
-                        lastInFocusChain: true
-                    }
-
-                    Label {}
                     }
                 }
             }
 
             Item {
                 // Stream
+                ColumnLayout {
+                    id: streamHeader
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        topMargin: 28
+                        leftMargin: 32
+                        rightMargin: 32
+                    }
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("Stream Quality")
+                        font.pixelSize: 24
+                        font.bold: true
+                        color: "#f8fafc"
+                    }
+                    Label {
+                        text: qsTr("Resolution, frame rate, bitrate, and codec profiles for PS4 and PS5")
+                        font.pixelSize: 14
+                        color: "#64748b"
+                    }
+                }
+
                 Flickable {
                     id: streamFlick
                     anchors {
-                        fill: parent
+                        top: streamHeader.bottom
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
                         topMargin: 20
-                        bottomMargin: 20
+                        bottomMargin: 24
+                        leftMargin: 24
+                        rightMargin: 24
                     }
                     clip: true
                     contentWidth: Math.max(width, streamGrid.width)
@@ -1527,12 +1406,42 @@ DialogView {
 
             Item {
                 // Audio and Wifi
+                ColumnLayout {
+                    id: audiowifiHeader
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        topMargin: 28
+                        leftMargin: 32
+                        rightMargin: 32
+                    }
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("Audio & Network")
+                        font.pixelSize: 24
+                        font.bold: true
+                        color: "#f8fafc"
+                    }
+                    Label {
+                        text: qsTr("Playback devices, microphone echo cancellation, buffer size, and Wi-Fi stability")
+                        font.pixelSize: 14
+                        color: "#64748b"
+                    }
+                }
+
                 Flickable {
                     id: audiowifiFlick
                     anchors {
-                        fill: parent
+                        top: audiowifiHeader.bottom
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
                         topMargin: 20
-                        bottomMargin: 20
+                        bottomMargin: 24
+                        leftMargin: 24
+                        rightMargin: 24
                     }
                     clip: true
                     contentWidth: Math.max(width, audiowifigrid.width)
@@ -1852,12 +1761,42 @@ DialogView {
 
             Item {
                 // Consoles
+                ColumnLayout {
+                    id: consolesHeader
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        topMargin: 28
+                        leftMargin: 32
+                        rightMargin: 32
+                    }
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("Consoles")
+                        font.pixelSize: 24
+                        font.bold: true
+                        color: "#f8fafc"
+                    }
+                    Label {
+                        text: qsTr("Manage registered PlayStation consoles, auto-connect, and hidden devices")
+                        font.pixelSize: 14
+                        color: "#64748b"
+                    }
+                }
+
                 Flickable {
                     id: consolesFlick
                     anchors {
-                        fill: parent
+                        top: consolesHeader.bottom
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
                         topMargin: 20
-                        bottomMargin: 20
+                        bottomMargin: 24
+                        leftMargin: 24
+                        rightMargin: 24
                     }
                     clip: true
                     contentWidth: Math.max(width, consolesLayout.width)
@@ -2179,12 +2118,42 @@ DialogView {
             Item {
                 // Keys
                 id: controllerMapping
+                ColumnLayout {
+                    id: keysHeader
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        topMargin: 28
+                        leftMargin: 32
+                        rightMargin: 32
+                    }
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("Keyboard Mapping")
+                        font.pixelSize: 24
+                        font.bold: true
+                        color: "#f8fafc"
+                    }
+                    Label {
+                        text: qsTr("Bind keyboard keys to PlayStation controller buttons")
+                        font.pixelSize: 14
+                        color: "#64748b"
+                    }
+                }
+
                 Flickable {
                     id: keysFlick
                     anchors {
-                        fill: parent
+                        top: keysHeader.bottom
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
                         topMargin: 20
-                        bottomMargin: 20
+                        bottomMargin: 24
+                        leftMargin: 24
+                        rightMargin: 24
                     }
                     clip: true
                     contentWidth: Math.max(width, keysGrid.width)
@@ -2523,12 +2492,42 @@ DialogView {
 
             Item {
                 // Controllers
+                ColumnLayout {
+                    id: controllersHeader
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        topMargin: 28
+                        leftMargin: 32
+                        rightMargin: 32
+                    }
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("Controllers")
+                        font.pixelSize: 24
+                        font.bold: true
+                        color: "#f8fafc"
+                    }
+                    Label {
+                        text: qsTr("Button mapping, DualSense haptics, triggers, touchpad, and gyro settings")
+                        font.pixelSize: 14
+                        color: "#64748b"
+                    }
+                }
+
                 Flickable {
                     id: controllersFlick
                     anchors {
-                        fill: parent
+                        top: controllersHeader.bottom
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
                         topMargin: 20
-                        bottomMargin: 20
+                        bottomMargin: 24
+                        leftMargin: 24
+                        rightMargin: 24
                     }
                     clip: true
                     contentWidth: Math.max(width, controllersLayout.width)
@@ -2842,12 +2841,42 @@ DialogView {
 
             Item {
                 // Remote (PSN and Hole Punching)
+                ColumnLayout {
+                    id: remoteHeader
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        topMargin: 28
+                        leftMargin: 32
+                        rightMargin: 32
+                    }
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("Remote / PSN")
+                        font.pixelSize: 24
+                        font.bold: true
+                        color: "#f8fafc"
+                    }
+                    Label {
+                        text: qsTr("PlayStation Network authentication and NAT hole-punching options")
+                        font.pixelSize: 14
+                        color: "#64748b"
+                    }
+                }
+
                 Flickable {
                     id: remoteFlick
                     anchors {
-                        fill: parent
+                        top: remoteHeader.bottom
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
                         topMargin: 20
-                        bottomMargin: 20
+                        bottomMargin: 24
+                        leftMargin: 24
+                        rightMargin: 24
                     }
                     clip: true
                     contentWidth: Math.max(width, remoteGrid.width)
@@ -2987,12 +3016,42 @@ DialogView {
 
             Item {
                 // Config (Options such as Import/Export and Logging)
+                ColumnLayout {
+                    id: configHeader
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        topMargin: 28
+                        leftMargin: 32
+                        rightMargin: 32
+                    }
+                    spacing: 4
+
+                    Label {
+                        text: qsTr("Backup & Logs")
+                        font.pixelSize: 24
+                        font.bold: true
+                        color: "#f8fafc"
+                    }
+                    Label {
+                        text: qsTr("Profiles, settings import/export, verbose logging, and application info")
+                        font.pixelSize: 14
+                        color: "#64748b"
+                    }
+                }
+
                 Flickable {
                     id: configFlick
                     anchors {
-                        fill: parent
+                        top: configHeader.bottom
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
                         topMargin: 20
-                        bottomMargin: 20
+                        bottomMargin: 24
+                        leftMargin: 24
+                        rightMargin: 24
                     }
                     clip: true
                     contentWidth: Math.max(width, configGrid.width)
@@ -3052,7 +3111,7 @@ DialogView {
 
                     C.Button {
                         id: aboutButton
-                        text: qsTr("About %1-ng").arg(Qt.application.name)
+                        text: qsTr("About Chiaki-pd")
                         onClicked: aboutDialog.open()
                         Material.roundedScale: Material.SmallScale
                     }
@@ -3068,6 +3127,72 @@ DialogView {
                             checked: Chiaki.settings.logVerbose
                             lastInFocusChain: true
                             onToggled: Chiaki.settings.logVerbose = checked
+                        }
+
+                        C.SettingsCard {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 520
+                            Layout.topMargin: 8
+                            title: qsTr("Support via PayPal")
+                            subtitle: qsTr("Scan with your phone camera or PayPal app to send a donation")
+                            badgeText: qsTr("PAYPAL")
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 20
+
+                                Rectangle {
+                                    Layout.preferredWidth: 156
+                                    Layout.preferredHeight: 156
+                                    radius: 14
+                                    color: "#FFFFFF"
+                                    border.width: 1
+                                    border.color: "#4438BDF8"
+
+                                    Image {
+                                        anchors.centerIn: parent
+                                        width: 140
+                                        height: 140
+                                        fillMode: Image.PreserveAspectFit
+                                        smooth: true
+                                        sourceSize: Qt.size(140, 140)
+                                        source: "qrc:/icons/paypal_donate_qr.png"
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.alignment: Qt.AlignVCenter
+                                    spacing: 8
+
+                                    Rectangle {
+                                        radius: 8
+                                        color: "#1F0EA5E9"
+                                        border.width: 1
+                                        border.color: "#5538BDF8"
+                                        implicitWidth: qrTagLbl.implicitWidth + 16
+                                        implicitHeight: 22
+
+                                        Label {
+                                            id: qrTagLbl
+                                            anchors.centerIn: parent
+                                            text: qsTr("PAYPAL QR CODE")
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            font.letterSpacing: 1.2
+                                            color: "#7DD3FC"
+                                        }
+                                    }
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        wrapMode: Text.WordWrap
+                                        font.pixelSize: 13
+                                        color: "#CBD5E1"
+                                        text: qsTr("Open PayPal or point your phone camera at the QR code to donate directly.")
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -3106,6 +3231,8 @@ DialogView {
                     }
                 }
             }
+                }
+            }
         }
 
         Dialog {
@@ -3113,7 +3240,7 @@ DialogView {
             parent: Overlay.overlay
             x: Math.round((root.width - width) / 2)
             y: Math.round((root.height - height) / 2)
-            title: qsTr("About %1-ng").arg(Qt.application.name)
+            title: qsTr("About Chiaki-pd")
             modal: true
             standardButtons: Dialog.Ok
             Material.roundedScale: Material.MediumScale
@@ -3136,8 +3263,7 @@ DialogView {
                     Layout.preferredWidth: 400
                     verticalAlignment: Text.AlignTop
                     wrapMode: Text.Wrap
-                    text: "<h1>chiaki-ng</h1> by Street Pea, version %1
-                        <h2>Fork of Chiaki</h2> by Florian Markl at version 2.1.1
+                    text: "<h1>Chiaki-pd</h1><p>Based on <b>chiaki-ng</b> by Street Pea (version %1) and <b>Chiaki</b> by Florian Markl (version 2.1.1).</p>
 
                         <p>This program is free software: you can redistribute it and/or modify
                         it under the terms of the GNU Affero General Public License version 3

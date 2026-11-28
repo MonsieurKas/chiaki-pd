@@ -33,6 +33,30 @@ int main(int argc, char *argv[]) { return real_main(argc, argv); }
 #include <stdio.h>
 #include <string.h>
 
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <mmsystem.h>
+
+namespace {
+class WinLowLatencyGuard
+{
+	bool timer_active = false;
+public:
+	WinLowLatencyGuard()
+	{
+		if(timeBeginPeriod(1) == TIMERR_NOERROR)
+			timer_active = true;
+		SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
+	}
+	~WinLowLatencyGuard()
+	{
+		if(timer_active)
+			timeEndPeriod(1);
+	}
+};
+}
+#endif
+
 #ifdef CHIAKI_HAVE_WEBENGINE
 #include <QtWebEngineQuick>
 #endif
@@ -66,6 +90,9 @@ int RunMain(QGuiApplication &app, Settings *settings, bool exit_app_on_stream_ex
 
 int real_main(int argc, char *argv[])
 {
+#ifdef Q_OS_WIN
+	WinLowLatencyGuard win_low_latency_guard;
+#endif
 	qRegisterMetaType<DiscoveryHost>();
 	qRegisterMetaType<RegisteredHost>();
 	qRegisterMetaType<HostMAC>();
@@ -76,7 +103,7 @@ int real_main(int argc, char *argv[])
 	QGuiApplication::setOrganizationName("Chiaki");
 	QGuiApplication::setApplicationName("Chiaki");
 	QGuiApplication::setApplicationVersion(CHIAKI_VERSION);
-	QGuiApplication::setApplicationDisplayName("chiaki-ng");
+	QGuiApplication::setApplicationDisplayName("Chiaki-pd");
 #if defined(Q_OS_MACOS)
 	// Use a plain CAMetalLayer for Vulkan windows. Qt's own layer presents in step with each
 	// live resize, but our swapchain presents from the render thread, so every resize step
@@ -97,7 +124,7 @@ int real_main(int argc, char *argv[])
 		QGuiApplication::setDesktopFileName(qEnvironmentVariable("FLATPAK_ID"));
 	else
 #endif
-		QGuiApplication::setDesktopFileName("chiaki-ng");
+		QGuiApplication::setDesktopFileName("Chiaki-pd");
 
 	qputenv("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu");
 #if defined(Q_OS_WIN)
@@ -129,7 +156,7 @@ int real_main(int argc, char *argv[])
 		return 1;
 	}
 
-    SDL_SetHint(SDL_HINT_APP_NAME, "chiaki-ng");
+    SDL_SetHint(SDL_HINT_APP_NAME, "Chiaki-pd");
 
 	if(SDL_Init(SDL_INIT_AUDIO) < 0)
 	{
@@ -204,7 +231,7 @@ int real_main(int argc, char *argv[])
 		settings.SetCurrentProfile(parser.value(profile_option));
 	Settings alt_settings(parser.isSet(profile_option) ? "" : settings.GetCurrentProfile());
 	if(!settings.GetCurrentProfile().isEmpty())
-		QGuiApplication::setApplicationDisplayName(QString("chiaki-ng:%1").arg(settings.GetCurrentProfile()));
+		QGuiApplication::setApplicationDisplayName(QString("Chiaki-pd:%1").arg(settings.GetCurrentProfile()));
 	bool use_alt_settings = false;
 	if(!parser.isSet(profile_option))
 		use_alt_settings = true;
