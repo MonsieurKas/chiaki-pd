@@ -465,12 +465,16 @@ bool QmlBackend::prepareFrameForPresentation(ChiakiFfmpegFrame &frame, bool use_
         return false;
 
 #ifdef Q_OS_WINDOWS
-    const bool rtx_vsr_selected = settings
-        && settings->GetPlaceboPreset() == PlaceboPreset::Custom
-        && settings->GetPlaceboUpscaler() == PlaceboUpscaler::RtxVsr;
+    const bool rtx_vsr_selected = window
+        ? (static_cast<QmlMainWindow::VideoPreset>(window->cached_video_preset.loadAcquire()) == QmlMainWindow::VideoPreset::Custom
+           && static_cast<PlaceboUpscaler>(window->cached_placebo_upscaler.loadAcquire()) == PlaceboUpscaler::RtxVsr)
+        : (settings
+           && settings->GetPlaceboPreset() == PlaceboPreset::Custom
+           && settings->GetPlaceboUpscaler() == PlaceboUpscaler::RtxVsr);
     if (rtx_vsr_selected && window) {
+        const UpscaleTarget target_mode = static_cast<UpscaleTarget>(window->cached_upscale_target.loadAcquire());
         QSize target_size;
-        switch (settings->GetUpscaleTarget()) {
+        switch (target_mode) {
         case UpscaleTarget::Res1080p:
             target_size = QSize(1920, 1080);
             break;

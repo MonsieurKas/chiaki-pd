@@ -605,11 +605,16 @@ DialogView {
                                 badgeText: {
                                     const targets = ["Auto", "1080p", "2K", "4K"];
                                     const t = targets[Chiaki.settings.upscaleTarget] || "Auto";
-                                    if (Chiaki.settings.placeboUpscaler === 15) return t + " • RTX VSR";
-                                    if (Chiaki.settings.placeboUpscaler === 14) return t + " • NIS";
-                                    if (Chiaki.settings.placeboUpscaler === 11) return t + " • FSR";
-                                    if (Chiaki.settings.placeboUpscaler === 12 || Chiaki.settings.placeboUpscaler === 13) return t + " • FSRCNNX";
-                                    return t;
+                                    if (Chiaki.settings.videoPreset === 5) {
+                                        if (Chiaki.settings.placeboUpscaler === 15) return t + " • RTX VSR";
+                                        if (Chiaki.settings.placeboUpscaler === 14) return t + " • NIS";
+                                        if (Chiaki.settings.placeboUpscaler === 11) return t + " • FSR";
+                                        if (Chiaki.settings.placeboUpscaler === 12 || Chiaki.settings.placeboUpscaler === 13) return t + " • FSRCNNX";
+                                        return t + " • Custom";
+                                    }
+                                    if (Chiaki.settings.videoPreset === 3 || Chiaki.settings.videoPreset === 4)
+                                        return t + " • FSRCNNX";
+                                    return t + " • Native";
                                 }
 
                                 C.SettingsRow {
@@ -642,10 +647,8 @@ DialogView {
                                         currentIndex: Chiaki.settings.placeboUpscaler
                                         onActivated: (index) => {
                                             Chiaki.settings.placeboUpscaler = index;
-                                            if (index >= 11) {
-                                                Chiaki.settings.videoPreset = 5;
-                                                Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Custom;
-                                            }
+                                            Chiaki.settings.videoPreset = 5;
+                                            Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Custom;
                                         }
                                     }
                                 }
