@@ -2490,6 +2490,38 @@ static const struct pl_hook *select_spatial_hook(QmlMainWindow::VideoPreset pres
     }
 }
 
+static pl_fmt select_upscale_target_format(pl_gpu gpu, const struct pl_frame &target_frame)
+{
+    if (!gpu)
+        return nullptr;
+    const bool is_hdr = pl_color_space_is_hdr(&target_frame.color) ||
+        (target_frame.num_planes > 0 &&
+         target_frame.planes[0].texture &&
+         target_frame.planes[0].texture->params.format &&
+         target_frame.planes[0].texture->params.format->component_depth[0] > 8);
+    const auto req_caps = static_cast<pl_fmt_caps>(
+        PL_FMT_CAP_SAMPLEABLE | PL_FMT_CAP_RENDERABLE | PL_FMT_CAP_LINEAR);
+    const auto pref_caps = static_cast<pl_fmt_caps>(
+        req_caps | PL_FMT_CAP_STORABLE | PL_FMT_CAP_BLITTABLE);
+    if (is_hdr) {
+        if (pl_fmt fmt = pl_find_fmt(gpu, PL_FMT_FLOAT, 4, 16, 0, pref_caps))
+            return fmt;
+        if (pl_fmt fmt = pl_find_fmt(gpu, PL_FMT_FLOAT, 4, 16, 0, req_caps))
+            return fmt;
+    }
+    if (pl_fmt fmt = pl_find_fmt(gpu, PL_FMT_UNORM, 4, 10, 0, pref_caps))
+        return fmt;
+    if (pl_fmt fmt = pl_find_fmt(gpu, PL_FMT_FLOAT, 4, 16, 0, pref_caps))
+        return fmt;
+    if (pl_fmt fmt = pl_find_fmt(gpu, PL_FMT_UNORM, 4, 10, 0, req_caps))
+        return fmt;
+    if (pl_fmt fmt = pl_find_fmt(gpu, PL_FMT_FLOAT, 4, 16, 0, req_caps))
+        return fmt;
+    if (pl_fmt fmt = pl_find_fmt(gpu, PL_FMT_UNORM, 4, 8, 0, pref_caps))
+        return fmt;
+    return pl_find_fmt(gpu, PL_FMT_UNORM, 4, 8, 0, req_caps);
+}
+
 static void clearQuickOpenGLTarget(QOpenGLFramebufferObject *fbo)
 {
     if (!fbo)
@@ -2632,6 +2664,8 @@ QmlMainWindow::~QmlMainWindow()
         pl_unmap_avframe(gpu, &direct_frame);
         if (quick_tex)
             pl_tex_destroy(gpu, &quick_tex);
+        if (upscale_target_tex)
+            pl_tex_destroy(gpu, &upscale_target_tex);
         for (auto &tex : placebo_tex)
             pl_tex_destroy(gpu, &tex);
         if (render_backend == RenderBackend::Vulkan && quick_sem)
@@ -2665,6 +2699,7 @@ QmlMainWindow::~QmlMainWindow()
     }
     quick_fbo = nullptr;
     quick_tex = {};
+    upscale_target_tex = {};
     quick_sem = VK_NULL_HANDLE;
     quick_sem_value = 0;
     quick_vk_image = VK_NULL_HANDLE;
@@ -2689,6 +2724,7 @@ QmlMainWindow::~QmlMainWindow()
     pl_cache_destroy(&placebo_cache);
     pl_queue_destroy(&placebo_queue);
     pl_renderer_destroy(&placebo_renderer);
+    pl_renderer_destroy(&present_renderer);
     // User shader hooks hold a reference to the GPU (their descriptors destroy
     // buffers/textures via p->gpu), so they must be released before the GPU is.
     pl_mpv_user_shader_destroy(&fsr_hook);
@@ -2882,8 +2918,12 @@ QmlMainWindow::VideoPreset QmlMainWindow::videoPreset() const
 void QmlMainWindow::setVideoPreset(VideoPreset preset)
 {
     video_preset = preset;
+    cached_video_preset.storeRelease(static_cast<int>(preset));
+    renderer_cache_flush_pending.storeRelaxed(1);
     schedule_frame_mixer_active.storeRelaxed(configuredFrameMixerEnabledForScheduling() ? 1 : 0);
     emit videoPresetChanged();
+    if (has_video)
+        scheduleUpdate(true, UpdateRequestReason::RenderRequested);
 }
 
 void QmlMainWindow::setSettings(Settings *new_settings)
@@ -5125,6 +5165,10 @@ renderer_backend_ready:
         placebo_log,
         placeboGpu()
     );
+    present_renderer = pl_renderer_create(
+        placebo_log,
+        placeboGpu()
+    );
 
     placebo_queue = pl_queue_create(placeboGpu());
 
@@ -5886,6 +5930,7 @@ void QmlMainWindow::refreshCachedPlaceboSettings()
         return;
     cached_placebo_upscaler.storeRelease(static_cast<int>(settings->GetPlaceboUpscaler()));
     cached_upscale_target.storeRelease(static_cast<int>(settings->GetUpscaleTarget()));
+    cached_video_preset.storeRelease(static_cast<int>(settings->GetPlaceboPreset()));
     cached_display_target_trc.storeRelease(settings->GetDisplayTargetTrc());
     cached_display_target_prim.storeRelease(settings->GetDisplayTargetPrim());
     cached_display_target_peak.storeRelease(settings->GetDisplayTargetPeak());
@@ -5896,7 +5941,10 @@ void QmlMainWindow::updatePlacebo()
 {
     refreshCachedPlaceboSettings();
     renderparams_changed = true;
+    renderer_cache_flush_pending.storeRelaxed(1);
     schedule_frame_mixer_active.storeRelaxed(configuredFrameMixerEnabledForScheduling() ? 1 : 0);
+    if (has_video)
+        scheduleUpdate(true, UpdateRequestReason::RenderRequested);
 }
 
 void QmlMainWindow::updateVSync()
@@ -6700,8 +6748,12 @@ void QmlMainWindow::render()
         return;
     }
 
-    if (renderer_cache_flush_pending.fetchAndStoreRelaxed(0) && placebo_renderer)
-        pl_renderer_flush_cache(placebo_renderer);
+    if (renderer_cache_flush_pending.fetchAndStoreRelaxed(0)) {
+        if (placebo_renderer)
+            pl_renderer_flush_cache(placebo_renderer);
+        if (present_renderer)
+            pl_renderer_flush_cache(present_renderer);
+    }
 
     const struct pl_render_params *render_params = &pl_render_default_params;
     const PlaceboUpscaler configured_upscaler = static_cast<PlaceboUpscaler>(cached_placebo_upscaler.loadAcquire());
@@ -7558,31 +7610,64 @@ void QmlMainWindow::render()
         params.background_transparency = 0.0;
 
     const struct pl_hook *fsrcnnx_hook = nullptr;
+    const UpscaleTarget target_mode = static_cast<UpscaleTarget>(cached_upscale_target.loadAcquire());
+    const int dst_w_int = qMax(2, qRound(fabsf(pl_rect_w(target_frame.crop))));
+    const int dst_h_int = qMax(2, qRound(fabsf(pl_rect_h(target_frame.crop))));
+    int desired_w = dst_w_int;
+    int desired_h = dst_h_int;
+    bool use_offscreen_target = false;
     if (hint_frame) {
         const float src_width = fabsf(pl_rect_w(hint_frame->crop));
         const float src_height = fabsf(pl_rect_h(hint_frame->crop));
-        const float dst_width = fabsf(pl_rect_w(target_frame.crop));
-        const float dst_height = fabsf(pl_rect_h(target_frame.crop));
         if (src_width > 0.0f && src_height > 0.0f) {
-            const UpscaleTarget target_mode = static_cast<UpscaleTarget>(cached_upscale_target.loadAcquire());
-            float target_upscale_factor = 0.0f;
+            float bound_w = 0.0f;
+            float bound_h = 0.0f;
             switch (target_mode) {
             case UpscaleTarget::Res1080p:
-                target_upscale_factor = qMin(1920.0f / src_width, 1080.0f / src_height);
+                bound_w = 1920.0f;
+                bound_h = 1080.0f;
                 break;
             case UpscaleTarget::Res2K:
-                target_upscale_factor = qMin(2560.0f / src_width, 1440.0f / src_height);
+                bound_w = 2560.0f;
+                bound_h = 1440.0f;
                 break;
             case UpscaleTarget::Res4K:
-                target_upscale_factor = qMin(3840.0f / src_width, 2160.0f / src_height);
+                bound_w = 3840.0f;
+                bound_h = 2160.0f;
                 break;
+            case UpscaleTarget::Auto:
             default:
                 break;
             }
-            const float upscale_factor = qMax(qMin(dst_width / src_width, dst_height / src_height), target_upscale_factor);
+            if (bound_w > 0.0f && bound_h > 0.0f) {
+                const float scale = qMin(bound_w / src_width, bound_h / src_height);
+                desired_w = qMax(2, (qRound(src_width * scale) + 1) & ~1);
+                desired_h = qMax(2, (qRound(src_height * scale) + 1) & ~1);
+                if (pl_gpu gpu = placeboGpu(); gpu && gpu->limits.max_tex_2d_dim > 0) {
+                    const int max_dim = static_cast<int>(gpu->limits.max_tex_2d_dim) & ~1;
+                    if (max_dim >= 2) {
+                        desired_w = qMin(desired_w, max_dim);
+                        desired_h = qMin(desired_h, max_dim);
+                    }
+                }
+            }
+            const float upscale_factor = qMin(static_cast<float>(desired_w) / src_width,
+                                              static_cast<float>(desired_h) / src_height);
             fsrcnnx_hook = select_spatial_hook(video_preset, configured_upscaler, upscale_factor,
                                                fsr_hook, nis_hook, fsrcnnx_hook_8, fsrcnnx_hook_16);
+            if (present_renderer && target_mode != UpscaleTarget::Auto) {
+                const bool size_differs_from_dst = qAbs(desired_w - dst_w_int) > 2 || qAbs(desired_h - dst_h_int) > 2;
+                const bool supersampling_above_dst = desired_w > dst_w_int || desired_h > dst_h_int;
+                const bool capping_below_dst = desired_w < dst_w_int && desired_h < dst_h_int;
+                use_offscreen_target = size_differs_from_dst &&
+                    ((supersampling_above_dst && fsrcnnx_hook != nullptr) ||
+                     capping_below_dst);
+            }
         }
+    }
+    if (!use_offscreen_target && upscale_target_tex) {
+        if (pl_gpu gpu = placeboGpu())
+            pl_tex_destroy(gpu, &upscale_target_tex);
     }
     const struct pl_hook *active_hooks[] = {fsrcnnx_hook};
     if (fsrcnnx_hook) {
@@ -7661,9 +7746,96 @@ void QmlMainWindow::render()
         logLatencyStats("render_prep", render_call_begin_us - render_entry_us_local);
     if (render_call_begin_us >= render_setup_begin_us)
         logRenderSetupStats(render_call_begin_us, render_call_begin_us - render_setup_begin_us);
-    if (!(bypass_frame_queue
-        ? pl_render_image(placebo_renderer, &direct_render_frame, &target_frame, &params)
-        : pl_render_image_mix(placebo_renderer, &frame_mix, &target_frame, &params)))
+    bool render_ok = false;
+    int perf_dst_w = dst_w_int;
+    int perf_dst_h = dst_h_int;
+    if (use_offscreen_target) {
+        pl_gpu gpu = placeboGpu();
+        pl_fmt offscreen_fmt = select_upscale_target_format(gpu, target_frame);
+        bool offscreen_ready = false;
+        if (gpu && offscreen_fmt) {
+            struct pl_tex_params offscreen_tex_params = {};
+            offscreen_tex_params.w = desired_w;
+            offscreen_tex_params.h = desired_h;
+            offscreen_tex_params.format = offscreen_fmt;
+            offscreen_tex_params.sampleable = true;
+            offscreen_tex_params.renderable = true;
+            offscreen_tex_params.storable = (offscreen_fmt->caps & PL_FMT_CAP_STORABLE) != 0;
+            offscreen_tex_params.blit_src = (offscreen_fmt->caps & PL_FMT_CAP_BLITTABLE) != 0;
+            offscreen_tex_params.blit_dst = (offscreen_fmt->caps & PL_FMT_CAP_BLITTABLE) != 0;
+            offscreen_ready = pl_tex_recreate(gpu, &upscale_target_tex, &offscreen_tex_params);
+        }
+        if (!offscreen_ready) {
+            static bool logged_offscreen_fallback = false;
+            if (!logged_offscreen_fallback) {
+                logged_offscreen_fallback = true;
+                qCWarning(chiakiGui) << "Failed to create offscreen upscale target texture"
+                                     << desired_w << "x" << desired_h
+                                     << ", falling back to direct swapchain rendering";
+            }
+            if (gpu && upscale_target_tex)
+                pl_tex_destroy(gpu, &upscale_target_tex);
+            use_offscreen_target = false;
+        } else {
+            struct pl_frame upscale_frame = {};
+            upscale_frame.num_planes = 1;
+            upscale_frame.planes[0].texture = upscale_target_tex;
+            upscale_frame.planes[0].components = offscreen_fmt->num_components;
+            upscale_frame.planes[0].component_mapping[0] = 0;
+            upscale_frame.planes[0].component_mapping[1] = 1;
+            upscale_frame.planes[0].component_mapping[2] = 2;
+            upscale_frame.planes[0].component_mapping[3] = 3;
+            upscale_frame.repr = pl_color_repr_rgb;
+            upscale_frame.repr.alpha = PL_ALPHA_NONE;
+            upscale_frame.color = target_frame.color;
+            upscale_frame.crop = {0.0f, 0.0f, static_cast<float>(desired_w), static_cast<float>(desired_h)};
+
+            struct pl_render_params pass1_params = params;
+            pass1_params.dither_params = nullptr;
+            pass1_params.error_diffusion = nullptr;
+            pass1_params.blend_params = nullptr;
+            pass1_params.background_transparency = 0.0f;
+
+            struct pl_render_params present_params = pl_render_default_params;
+            present_params.upscaler = (!uses_custom_upscale_hook(configured_upscaler) && params.upscaler)
+                ? params.upscaler
+                : &pl_filter_bicubic;
+            present_params.downscaler = params.downscaler ? params.downscaler : &pl_filter_ewa_lanczos;
+            present_params.antiringing_strength = params.antiringing_strength;
+            present_params.skip_anti_aliasing = false;
+            present_params.dither_params = params.dither_params;
+            present_params.error_diffusion = params.error_diffusion;
+            present_params.blend_params = params.blend_params;
+            present_params.background = params.background;
+            present_params.border = params.border;
+            present_params.background_color[0] = params.background_color[0];
+            present_params.background_color[1] = params.background_color[1];
+            present_params.background_color[2] = params.background_color[2];
+            present_params.background_transparency = params.background_transparency;
+            present_params.corner_rounding = params.corner_rounding;
+            present_params.transparency = params.transparency;
+            present_params.hooks = nullptr;
+            present_params.num_hooks = 0;
+            present_params.frame_mixer = nullptr;
+            present_params.deband_params = nullptr;
+            present_params.peak_detect_params = nullptr;
+
+            const bool pass1_ok = bypass_frame_queue
+                ? pl_render_image(placebo_renderer, &direct_render_frame, &upscale_frame, &pass1_params)
+                : pl_render_image_mix(placebo_renderer, &frame_mix, &upscale_frame, &pass1_params);
+            render_ok = pass1_ok && pl_render_image(present_renderer, &upscale_frame, &target_frame, &present_params);
+            if (render_ok) {
+                perf_dst_w = desired_w;
+                perf_dst_h = desired_h;
+            }
+        }
+    }
+    if (!use_offscreen_target) {
+        render_ok = bypass_frame_queue
+            ? pl_render_image(placebo_renderer, &direct_render_frame, &target_frame, &params)
+            : pl_render_image_mix(placebo_renderer, &frame_mix, &target_frame, &params);
+    }
+    if (!render_ok)
     {
         qCWarning(chiakiGui) << "Failed to render Placebo frame!";
         close_started_frame(false);
@@ -7680,8 +7852,8 @@ void QmlMainWindow::render()
         PerfLogger::instance().recordRenderedFrame(
             render_us,
             e2e_us,
-            static_cast<int>(fabsf(pl_rect_w(target_frame.crop))),
-            static_cast<int>(fabsf(pl_rect_h(target_frame.crop))));
+            perf_dst_w,
+            perf_dst_h);
         if (render_after_us >= render_call_begin_us) {
             logLatencyStats("render_image", render_after_us - render_call_begin_us);
             if (render_entry_us_local > 0 && render_after_us >= render_entry_us_local)

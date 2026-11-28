@@ -348,6 +348,7 @@ private:
     pl_opengl placebo_opengl = {};
     pl_swapchain placebo_swapchain = {};
     pl_renderer placebo_renderer = {};
+    pl_renderer present_renderer = {};
     pl_queue placebo_queue = {};
     std::array<pl_tex, 8> placebo_tex{};
     VkSurfaceKHR surface = VK_NULL_HANDLE;
@@ -430,6 +431,7 @@ private:
     DeferredSwapThread *deferred_swap_thread = {};
     VkFormat quick_vk_format = VK_FORMAT_UNDEFINED;
     pl_tex quick_tex = {};
+    pl_tex upscale_target_tex = {};
     QOpenGLFramebufferObject *quick_fbo = {};
     VkSemaphore quick_sem = VK_NULL_HANDLE;
     uint64_t quick_sem_value = 0;
@@ -474,6 +476,7 @@ private:
     const struct pl_hook *fsrcnnx_hook_16 = nullptr;
     QAtomicInteger<int> cached_placebo_upscaler{static_cast<int>(PlaceboUpscaler::EwaLanczosSharp)};
     QAtomicInteger<int> cached_upscale_target{static_cast<int>(UpscaleTarget::Auto)};
+    QAtomicInteger<int> cached_video_preset{static_cast<int>(VideoPreset::HighQuality)};
     QAtomicInteger<int> cached_display_target_trc{0};
     QAtomicInteger<int> cached_display_target_prim{0};
     QAtomicInteger<int> cached_display_target_peak{0};
