@@ -70,7 +70,7 @@ if ($iscc) {
     $issPath = Join-Path $env:TEMP "chiaki-pd-$tag.iss"
     $setupName = "Chiaki-pd-$tag-Setup-x64"
     $buildWinDir = Join-Path $repoRoot "build-win"
-    $icoPath = Join-Path $repoRoot "gui\chiaking.ico"
+    $icoPath = Join-Path $repoRoot "gui\chiaki-pd.ico"
     @"
 [Setup]
 AppName=Chiaki-pd
@@ -106,7 +106,7 @@ Filename: "{app}\Chiaki-pd.exe"; Description: "Launch Chiaki-pd"; Flags: nowait 
 $notes = @"
 ## Chiaki-pd $tag (Windows x64)
 
-Unofficial custom fork of **[chiaki-ng](https://github.com/chiaki-ng/chiaki-ng)** (originally forked from [Chiaki](https://git.sr.ht/~thestr4ng3r/chiaki)) featuring:
+**Chiaki-pd** for Windows x64 featuring:
 - Complete **Obsidian / DualSense Spatial UI** revamp
 - Tuned **NIS**, **RTX VSR**, **FSR**, and **FSRCNNX** upscaling
 - **Vulkan MAILBOX** low-latency VSync, **Windows MMCSS** real-time thread scheduling, **500 Hz** controller polling, and congestion sequence-wraparound fix

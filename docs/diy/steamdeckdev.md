@@ -1,4 +1,4 @@
-# Developing chiaki-ng updates on Steam Deck
+# Developing chiaki-pd updates on Steam Deck
 
 This is for contributors that want to make/test updates to the codebase without building a new flatpak each time.
 
@@ -11,7 +11,7 @@ This is for contributors that want to make/test updates to the codebase without 
 1. Install flatpak with debug extension and/or build a new one with any added dependencies following [Building the Flatpak Yourself](buildit.md){target="_blank" rel="noopener"}
 
     ``` bash
-    flatpak install --user --include-debug -y https://raw.githubusercontent.com/chiaki-ng/chiaki-ng/main/scripts/flatpak/io.github.streetpea.Chiaki4deck-devel.flatpakref
+    flatpak install --user --include-debug -y https://raw.githubusercontent.com/chiaki-pd/chiaki-pd/main/scripts/flatpak/io.github.monsieurkas.Chiaki-pd-devel.flatpakref
     ```
 
     !!! Info "Creating local flatpak builds"
@@ -21,7 +21,7 @@ This is for contributors that want to make/test updates to the codebase without 
         ``` bash
         sources:
         - type: git
-          url: https://github.com/chiaki-ng/chiaki-ng.git
+          url: https://github.com/MonsieurKas/chiaki-pd.git
           branch: main
         ```
 
@@ -30,13 +30,13 @@ This is for contributors that want to make/test updates to the codebase without 
         ``` bash
         sources:
         - type: dir
-          path: path-to-chiaki-ng-git
+          path: path-to-chiaki-pd-git
         ```
 
-2. Copy config file from chiaki-ng
+2. Copy config file from chiaki-pd
 
     ``` bash
-    cp ~/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki.conf ~/.var/app/io.github.streetpea.Chiaki4deck-devel/config/Chiaki/Chiaki.conf 
+    cp ~/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd.conf ~/.var/app/io.github.monsieurkas.Chiaki-pd-devel/config/Chiaki-pd/Chiaki-pd.conf 
     ```
 
 3. Install the SDK
@@ -56,19 +56,19 @@ This is for contributors that want to make/test updates to the codebase without 
     === "HTTPS"
 
         ``` bash
-        git clone --recurse-submodules https://github.com/chiaki-ng/chiaki-ng.git
+        git clone --recurse-submodules https://github.com/MonsieurKas/chiaki-pd.git
         ```
 
     === "SSH"
 
         ``` bash
-        git clone --recurse-submodules git@github.com:chiaki-ng/chiaki-ng.git
+        git clone --recurse-submodules git@github.com:chiaki-pd/chiaki-pd.git
         ```
 
     === "GitHub cli"
 
         ``` bash
-        gh repo clone chiaki-ng/chiaki-ng
+        gh repo clone chiaki-pd/chiaki-pd
         ```
 
     !!! Question "What if I'm testing changes from my branch?"
@@ -77,10 +77,10 @@ This is for contributors that want to make/test updates to the codebase without 
 
 ## Creating and Debugging Builds without New Flatpak Build
 
-1. Enter the development version of the flatpak with the chiaki-ng source code mounted with:
+1. Enter the development version of the flatpak with the chiaki-pd source code mounted with:
 
     ``` bash
-    flatpak run --command=bash --devel io.github.streetpea.Chiaki4deck-devel
+    flatpak run --command=bash --devel io.github.monsieurkas.Chiaki-pd-devel
     ```
 
 2. Create a build using cmake as per usual
@@ -106,7 +106,7 @@ This is for contributors that want to make/test updates to the codebase without 
             cmake -DCMAKE_BUILD_TYPE=Debug ..
             ```
         
-        5. Build `chiaki-ng`
+        5. Build `chiaki-pd`
 
             ``` bash
             make
@@ -132,7 +132,7 @@ This is for contributors that want to make/test updates to the codebase without 
             cmake -DCMAKE_BUILD_TYPE=Release ..
             ```
         
-        5. Build `chiaki-ng`
+        5. Build `chiaki-pd`
 
             ``` bash
             make
@@ -158,7 +158,7 @@ This is for contributors that want to make/test updates to the codebase without 
 
     !!! Note "Set vaapi to none"
         
-        When running chiaki from within the flatpak like this please set vaapi to none as otherwise the video won't work. This is fine since you are just running Chiaki like this for development tests only so worse performance isn't a big concern.
+        When running chiaki from within the flatpak like this please set vaapi to none as otherwise the video won't work. This is fine since you are just running Chiaki-pd like this for development tests only so worse performance isn't a big concern.
 
 4. Make edits to the source code to implement your changes
 
@@ -186,10 +186,10 @@ This is for contributors that want to make/test updates to the codebase without 
     flatpak-coredumpctl -m given_pid flatpak_name
     ```
 
-    ???+ Example "Example given pid 4822 and flatpak name `io.github.streetpea.Chiaki4deck-devel`"
+    ???+ Example "Example given pid 4822 and flatpak name `io.github.monsieurkas.Chiaki-pd-devel`"
 
         ``` bash
-        flatpak-coredumpctl -m 4822 io.github.streetpea.Chiaki4deck-devel
+        flatpak-coredumpctl -m 4822 io.github.monsieurkas.Chiaki-pd-devel
         ```
 
 3. Use gdb commands as per usual such as `bt full`

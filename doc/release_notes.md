@@ -16,13 +16,13 @@
 ## Where to Download 
 
 ### Linux
-- Flatpak Release on Flathub as io.github.streetpea.Chiaki4deck
+- Flatpak Release on Flathub as io.github.monsieurkas.Chiaki-pd
 - Appimage  release (arm64 and x86_64) attached
 
 ### MacOS
 - Homebrew
   ```
-  brew install --cask streetpea/streetpea/chiaki-ng
+  Download the latest macOS build from the Chiaki-pd releases page
   ```
 - Attached releases for Apple Silicon (arm64) only
 - Intel macOS (x86_64/amd64) release, weekly, and manual builds are no longer produced, and pull requests are no longer tested on Intel macOS.
@@ -30,11 +30,11 @@
 ### Windows:
 - winget
   ```
-  winget install --id=StreetPea.chiaki-ng -e
+  Download the latest Windows build from the Chiaki-pd releases page
   ```
 - chocolatey
   ```
-  choco install chiaki-ng
+  Download the latest Windows build from the Chiaki-pd releases page
   ```
  - Attached releases (installer and portable)
 

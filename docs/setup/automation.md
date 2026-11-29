@@ -1,8 +1,8 @@
-# Automating `chiaki-ng` Launch
+# Automating `chiaki-pd` Launch
 
 !!!Tip "Use the Auto Connect Feature Instead if it Meets Your Needs"
 
-    Now that you have `chiaki-ng` configured, it's time to make it wake up your PlayStation and connect to it automatically. Note: If you only have 1 console please try the [autoconnect feature](configuration.md#auto-connect). Otherwise, proceed with this guide to setup a script to automatically launch your different systems.
+    Now that you have `chiaki-pd` configured, it's time to make it wake up your PlayStation and connect to it automatically. Note: If you only have 1 console please try the [autoconnect feature](configuration.md#auto-connect). Otherwise, proceed with this guide to setup a script to automatically launch your different systems.
 
 !!! Warning "Sleep Mode Required"
 
@@ -14,10 +14,10 @@
 
     1. Get your registered PlayStation's IP Address
 
-        1. Launch Chiaki via your desktop or via:
+        1. Launch Chiaki-pd via your desktop or via:
             
             ``` bash
-            flatpak run io.github.streetpea.Chiaki4deck
+            flatpak run io.github.monsieurkas.Chiaki-pd
             ```
 
         2. Get your IP address via the console widget and then close the window and return to the `konsole` session
@@ -28,14 +28,14 @@
 
                 In order to prevent your IP from changing (which would make the script stop working) if you ever disconnect your PlayStation console from your network and reconnect it (especially if other devices are added to the network in the meantime), you should go into your router settings and reserve an IP address for your PlayStation (DHCP IP reservation / "static" IP) or create a hostname for it. For a TP-Link, Netgear, Asus or Linskys router, follow [these instructions](https://www.coolblue.nl/en/advice/assign-fixed-ip-address-router.html){target="_blank" rel="noopener"}. If you have a different router, you can search (using a search engine such as DuckDuckGo or Google) for instructions for that specific router using the formula "dhcp reservation myroutername router" such as "dhcp reservation netgear router" and follow the instructions to reserve an IP for your PlayStation console so that it won't change. Alternatively, if your router has an option to set hostnames for your devices, you can set a hostname for your PlayStation console and use your hostname in the automation instead of a static IP address. 
 
-3. Create script for waking PlayStation and launching Chiaki
+3. Create script for waking PlayStation and launching Chiaki-pd
 
     === "Automated Instructions (Recommended)"
 
-        1. Run the [gen-launcher script](https://raw.githubusercontent.com/chiaki-ng/chiaki-ng/main/scripts/gen-launcher.sh){target="_blank" rel="noopener"} using the following command in your `konsole` and answer the prompts (you will need your IP address from step 2 above)
+        1. Run the [gen-launcher script](https://raw.githubusercontent.com/chiaki-pd/chiaki-pd/main/scripts/gen-launcher.sh){target="_blank" rel="noopener"} using the following command in your `konsole` and answer the prompts (you will need your IP address from step 2 above)
 
             ``` bash
-            bash <(curl -sLo- https://raw.githubusercontent.com/chiaki-ng/chiaki-ng/main/scripts/gen-launcher.sh)
+            bash <(curl -sLo- https://raw.githubusercontent.com/chiaki-pd/chiaki-pd/main/scripts/gen-launcher.sh)
             ```
 
             !!! Question "What Do the Different Modes (i.e., fullscreen [uses Normal], zoom, stretch) Look Like?"
@@ -49,7 +49,7 @@
             ???- example "Example Output [click to expand me]"
 
                 ``` bash
-                bash <(curl -sLo- https://raw.githubusercontent.com/chiaki-ng/chiaki-ng/main/scripts/gen-launcher.sh)
+                bash <(curl -sLo- https://raw.githubusercontent.com/chiaki-pd/chiaki-pd/main/scripts/gen-launcher.sh)
 
                 1) PlayStation 4
                 2) PlayStation 5
@@ -101,8 +101,8 @@
                 Would you like to test the newly created script? (y/n):
                 y
                 sounds good, launching script now...
-                [I] Logging to file /home/deck/.var/app/io.github.streetpea.chiaki-ng/data/Chiaki/Chiaki/log/chiaki_session_2023-01-06_08-33-49-583583.log
-                [I] Chiaki Version 2.1.1
+                [I] Logging to file /home/deck/.var/app/io.github.streetpea.chiaki-pd/data/Chiaki-pd/Chiaki-pd/log/chiaki_session_2023-01-06_08-33-49-583583.log
+                [I] Chiaki-pd Version 2.1.1
                 [I] Using hardware decoder "vaapi"
                 Device Found
                 type: 28de 1205
@@ -248,7 +248,7 @@
             1. It was the nickname listed with your console in the console widget. It can also be obtained with
 
                 ```bash
-                flatpak run io.github.streetpea.Chiaki4deck list
+                flatpak run io.github.monsieurkas.Chiaki-pd list
                 ```
 
                 ???+ example "Example Output"
@@ -264,7 +264,7 @@
             1. Run the following command in your console
 
                 ``` bash
-                cat ~/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki.conf | grep regist_key | cut -d '(' -f2 | cut -d '\' -f1
+                cat ~/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd.conf | grep regist_key | cut -d '(' -f2 | cut -d '\' -f1
                 ```
 
                 ???+ example "Example Output"
@@ -273,9 +273,9 @@
                     2ebf539d
                     ```
 
-                !!! Note "Chiaki Configuration File"
+                !!! Note "Chiaki-pd Configuration File"
 
-                    This command is printing the Chiaki configuration file generated when you ran `chiaki-ng` for the first time. This is where the flatpak version of Chiaki saves your settings and details. In fact, all flatpaks store their details with the ~/.var/app/app_id pattern. If you want to look at the file itself and get the value you can open the file at `/home/deck/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki.conf` and look for the remote play registration key [`rp_regist_key`].
+                    This command is printing the Chiaki-pd configuration file generated when you ran `chiaki-pd` for the first time. This is where the flatpak version of Chiaki-pd saves your settings and details. In fact, all flatpaks store their details with the ~/.var/app/app_id pattern. If you want to look at the file itself and get the value you can open the file at `/home/deck/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd.conf` and look for the remote play registration key [`rp_regist_key`].
 
 
         3. Choose your [default launch option](../updates/done.md#3-view-modes-for-non-standard-screen-sizes){target="_blank" rel="noopener"} (fullscreen, zoom, or stretch)
@@ -292,13 +292,13 @@
 
         4. Get your 4 digit PlayStation login passcode (if applicable). You will know your PlayStation login passcode if you have one because you have to enter it every time you log onto your PlayStation console. If you don't have to do this, you don't have a PlayStation login passcode and will leave that field blank.
 
-        5. Create a new blank file located in the folder `/home/deck/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki` named  `Chiaki-launcher.sh`
+        5. Create a new blank file located in the folder `/home/deck/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd` named  `Chiaki-pd-launcher.sh`
 
             ```bash
-            touch "${HOME}/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki-launcher.sh"
+            touch "${HOME}/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd-launcher.sh"
             ```
         
-        6. Open the `/home/deck/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki-launcher.sh` file in your favorite editor and save the following output.
+        6. Open the `/home/deck/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd-launcher.sh` file in your favorite editor and save the following output.
 
             ``` bash
             #!/usr/bin/env bash
@@ -343,7 +343,7 @@
             fi
             SECONDS=0
             # Wait for console to be in sleep/rest mode or on (otherwise console isn't available)
-            ps_status="$(flatpak run io.github.streetpea.Chiaki4deck discover -h ${addr} 2>/dev/null)"
+            ps_status="$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h ${addr} 2>/dev/null)"
             while ! echo "${ps_status}" | grep -q 'ready\|standby'
             do
                 if [ ${SECONDS} -gt 35 ]
@@ -356,13 +356,13 @@
                     fi
                 fi
                 sleep 1
-                ps_status="$(flatpak run io.github.streetpea.Chiaki4deck discover -h ${addr} 2>/dev/null)"
+                ps_status="$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h ${addr} 2>/dev/null)"
             done
 
             # Wake up console from sleep/rest mode if not already awake
             if ! echo "${ps_status}" | grep -q ready
             then
-                flatpak run io.github.streetpea.Chiaki4deck wakeup -<playstation_console> -h ${addr} -r '<remote_play_registration_key>' 2>/dev/null
+                flatpak run io.github.monsieurkas.Chiaki-pd wakeup -<playstation_console> -h ${addr} -r '<remote_play_registration_key>' 2>/dev/null
             fi
 
             # Wait for PlayStation to report ready status, exit script on error if it never happens.
@@ -378,14 +378,14 @@
                     fi
                 fi
                 sleep 1
-                ps_status="$(flatpak run io.github.streetpea.Chiaki4deck discover -h ${addr} 2>/dev/null)"
+                ps_status="$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h ${addr} 2>/dev/null)"
             done
 
-            # Begin playing PlayStation remote play via Chiaki on your Steam Deck :)
-            flatpak run io.github.streetpea.Chiaki4deck --passcode <login_passcode> --<launch_option> stream '<console_nickname>' ${addr}
+            # Begin playing PlayStation remote play via Chiaki-pd on your Steam Deck :)
+            flatpak run io.github.monsieurkas.Chiaki-pd --passcode <login_passcode> --<launch_option> stream '<console_nickname>' ${addr}
             ```
         
-        7. Edit the `/home/deck/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki-launcher.sh` file, replacing the following values for your values:
+        7. Edit the `/home/deck/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd-launcher.sh` file, replacing the following values for your values:
 
             1. `<local_ssid>` local network name found with:
 
@@ -415,7 +415,7 @@
 
                 !!! Warning "Beware of '"
 
-                    If you have any ' in your nickname itself, such as `Street Pea's PS5`, you will need enter the `'` as `'\''`. Thus, for `Street Pea's PS5` instead of using `Street Pea's PS5` you would use `Street Pea'\''s PS5`. All other characters are fine. This is due to the PlayStation console allowing any manner of names (including non-valid hostnames with all manner of special characters) and Chiaki using that name in its configuration file.
+                    If you have any ' in your nickname itself, such as `Street Pea's PS5`, you will need enter the `'` as `'\''`. Thus, for `Street Pea's PS5` instead of using `Street Pea's PS5` you would use `Street Pea'\''s PS5`. All other characters are fine. This is due to the PlayStation console allowing any manner of names (including non-valid hostnames with all manner of special characters) and Chiaki-pd using that name in its configuration file.
 
 
             5. `<remote_play_registration_key>`
@@ -471,7 +471,7 @@
                 fi
                 SECONDS=0
                 # Wait for console to be in sleep/rest mode or on (otherwise console isn't available)
-                ps_status="$(flatpak run io.github.streetpea.Chiaki4deck discover -h ${addr} 2>/dev/null)"
+                ps_status="$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h ${addr} 2>/dev/null)"
                 while ! echo "${ps_status}" | grep -q 'ready\|standby'
                 do
                     if [ ${SECONDS} -gt 35 ]
@@ -484,13 +484,13 @@
                         fi
                     fi
                     sleep 1
-                    ps_status="$(flatpak run io.github.streetpea.Chiaki4deck discover -h ${addr} 2>/dev/null)"
+                    ps_status="$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h ${addr} 2>/dev/null)"
                 done
 
                 # Wake up console from sleep/rest mode if not already awake
                 if ! echo "${ps_status}" | grep -q ready
                 then
-                    flatpak run io.github.streetpea.Chiaki4deck wakeup -5 -h ${addr} -r '2ebf539d' 2>/dev/null
+                    flatpak run io.github.monsieurkas.Chiaki-pd wakeup -5 -h ${addr} -r '2ebf539d' 2>/dev/null
                 fi
 
                 # Wait for PlayStation to report ready status, exit script on error if it never happens.
@@ -506,34 +506,34 @@
                         fi
                     fi
                     sleep 1
-                    ps_status="$(flatpak run io.github.streetpea.Chiaki4deck discover -h ${addr} 2>/dev/null)"
+                    ps_status="$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h ${addr} 2>/dev/null)"
                 done
 
-                # Begin playing PlayStation remote play via Chiaki on your Steam Deck :)
-                flatpak run io.github.streetpea.Chiaki4deck --passcode --zoom stream 'PS5-012' ${addr}
+                # Begin playing PlayStation remote play via Chiaki-pd on your Steam Deck :)
+                flatpak run io.github.monsieurkas.Chiaki-pd --passcode --zoom stream 'PS5-012' ${addr}
                 ```
 
                 !!! Note "Example is Without Login Passcode #"
 
-                    If you have a passcode you would set it like `--passcode 1111`, changing the last line of the example above to `flatpak run io.github.streetpea.Chiaki4deck --passcode 1111 --zoom stream 'PS5-012' 192.168.1.16`
+                    If you have a passcode you would set it like `--passcode 1111`, changing the last line of the example above to `flatpak run io.github.monsieurkas.Chiaki-pd --passcode 1111 --zoom stream 'PS5-012' 192.168.1.16`
 
         8. Make the script executable:
 
             ```bash
-            chmod +x "${HOME}/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki-launcher.sh"
+            chmod +x "${HOME}/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd-launcher.sh"
             ```
 
 4. Test your newly created script (if you haven't already) by running:
         
     ```bash
-    "${HOME}/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki-launcher.sh"
+    "${HOME}/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd-launcher.sh"
     ```
 
     === "Your script worked!"
     
         !!! success "We have liftoff! :rocket:"
 
-            Chiaki launched in your desired screen mode on your client device [i.e., Steam Deck]! Congratulations!
+            Chiaki-pd launched in your desired screen mode on your client device [i.e., Steam Deck]! Congratulations!
 
     === "Your script didn't work..."
 
@@ -547,10 +547,10 @@
                 
                 2. Double check the values you entered in the script to make sure they are correct.
                 
-                3. Open your script at: `/home/deck/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki-launcher.sh` and try to run each command individually to see what's causing your problem.
+                3. Open your script at: `/home/deck/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd-launcher.sh` and try to run each command individually to see what's causing your problem.
                 
-                4. If issues persist with this and `chiaki-ng` launches fine regularly via the application link, just not the automation, feel free to reach out. If you think the documentation itself needs to be updated click the :material-heart-broken: underneath "Was this page helpful?" and open the feedback form for this page. If you just need help, you can reach me via [Reddit](https://www.reddit.com/message/compose/?to=Street_Pea_6693){target="_blank" rel="noopener"} or [email](mailto:streetpea@proton.me)
+                4. If issues persist with this and `chiaki-pd` launches fine regularly via the application link, just not the automation, feel free to reach out. If you think the documentation itself needs to be updated click the :material-heart-broken: underneath "Was this page helpful?" and open the feedback form for this page. If you just need help, you can reach me via [Reddit](https://www.reddit.com/message/compose/?to=Street_Pea_6693){target="_blank" rel="noopener"} or [email](mailto:streetpea@proton.me)
 
             === "Error in stream window"
  
-                Close `chiaki-ng` gracefully by closing any open dialog boxes and then using ++ctrl+q++ on the stream window. If `chiaki-ng` doesn't close gracefully, move your mouse to the top left corner of the stream window and a blue circle should highlight the corner of the screen. Click on it to see all of your windows and select the `konsole` window. Then, close the `konsole` window itself (click its `x` icon in the top right corner). Next, you can relaunch the script again to make sure it wasn't a one-time snafu. Note: Chiaki seems to perform better (audio/visual quality) in `Game Mode` vs. `Desktop Mode` for me. If issues persist, feel free to reach out via [Reddit](https://www.reddit.com/message/compose/?to=Street_Pea_6693){target="_blank" rel="noopener"} or [email](mailto:streetpea@proton.me). If you think the documentation itself needs to be updated click the :material-heart-broken: underneath "Was this page helpful?" and open the feedback form for this page.
+                Close `chiaki-pd` gracefully by closing any open dialog boxes and then using ++ctrl+q++ on the stream window. If `chiaki-pd` doesn't close gracefully, move your mouse to the top left corner of the stream window and a blue circle should highlight the corner of the screen. Click on it to see all of your windows and select the `konsole` window. Then, close the `konsole` window itself (click its `x` icon in the top right corner). Next, you can relaunch the script again to make sure it wasn't a one-time snafu. Note: Chiaki-pd seems to perform better (audio/visual quality) in `Game Mode` vs. `Desktop Mode` for me. If issues persist, feel free to reach out via [Reddit](https://www.reddit.com/message/compose/?to=Street_Pea_6693){target="_blank" rel="noopener"} or [email](mailto:streetpea@proton.me). If you think the documentation itself needs to be updated click the :material-heart-broken: underneath "Was this page helpful?" and open the feedback form for this page.

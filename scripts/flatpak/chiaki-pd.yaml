@@ -1,4 +1,4 @@
-app-id: io.github.streetpea.Chiaki4deck
+app-id: io.github.monsieurkas.Chiaki-pd
 branch: chiaki4deck
 runtime: org.kde.Platform
 runtime-version: '6.11'
@@ -6,8 +6,8 @@ sdk: org.kde.Sdk
 base: io.qt.qtwebengine.BaseApp
 base-version: '6.11'
 command: chiaki
-rename-icon: chiaking
-rename-desktop-file: chiaking.desktop
+rename-icon: chiaki-pd
+rename-desktop-file: chiaki-pd.desktop
 separate-locales: false
 finish-args:
   - --share=network
@@ -226,12 +226,12 @@ modules:
     build-commands:
       - ln -s /usr/lib/$(uname -m)-linux-gnu/libvulkan.so.1 /app/lib/libvulkan.so
 
-  - name: chiaki-ng
+  - name: chiaki-pd
     buildsystem: cmake-ninja
     builddir: true
     sources:
       - type: git
-        url: https://github.com/chiaki-ng/chiaki-ng.git
+        url: https://github.com/MonsieurKas/chiaki-pd.git
         branch: chiaki4deck
     post-install:
       - "install -Dm755 ../scripts/psn-account-id.py /app/bin/psn-account-id"

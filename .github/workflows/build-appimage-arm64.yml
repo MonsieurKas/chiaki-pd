@@ -1,4 +1,4 @@
-name: Build chiaki-ng Appimage arm64
+name: Build chiaki-pd Appimage arm64
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build-appimage_arm64:
-    name: Build chiaki-ng appimage_arm64
+    name: Build chiaki-pd appimage_arm64
     runs-on: ubuntu-24.04-arm
     
     steps:
@@ -21,15 +21,15 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-          path: 'chiaki-ng'
+          path: 'chiaki-pd'
 
       - name: Add QmlWebEngine Import
-        working-directory: chiaki-ng
+        working-directory: chiaki-pd
         run: |
           cp scripts/qtwebengine_import.qml gui/src/qml/
   
       - name: Run build script
-        working-directory: chiaki-ng
+        working-directory: chiaki-pd
         run: |
           set -xe
           podman run --rm \
@@ -37,13 +37,13 @@ jobs:
             -w "/build/chiaki" \
             --device /dev/fuse \
             --cap-add SYS_ADMIN \
-            -t docker.io/streetpea/chiaki-ng-builder:qt6.9.3 \
+            -t docker.io/streetpea/chiaki-pd-builder:qt6.9.3 \
             /bin/bash -c "sudo -E scripts/build-appimage.sh /build/appdir"
 
-      - name: Upload chiaki-ng Artifact
+      - name: Upload chiaki-pd Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: chiaki-ng.AppImage_arm64
-          path: chiaki-ng/appimage/chiaki-ng.AppImage
+          name: chiaki-pd.AppImage_arm64
+          path: chiaki-pd/appimage/chiaki-pd.AppImage
           if-no-files-found: error
           retention-days: 7

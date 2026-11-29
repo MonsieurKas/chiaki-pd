@@ -5,7 +5,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Dialogs
 
-import org.streetpea.chiaking
+import org.chiaki.pd
 
 import "controls" as C
 
@@ -3329,14 +3329,14 @@ DialogView {
                     Layout.preferredWidth: 200
                     fillMode: Image.PreserveAspectFit
                     verticalAlignment: Image.AlignTop
-                    source: "qrc:icons/chiaking-logo.svg"
+                    source: "qrc:icons/chiaki-pd-logo.svg"
                 }
 
                 Label {
                     Layout.preferredWidth: 400
                     verticalAlignment: Text.AlignTop
                     wrapMode: Text.Wrap
-                    text: "<h1>Chiaki-pd</h1><p>Based on <b>chiaki-ng</b> by Street Pea (version %1) and <b>Chiaki</b> by Florian Markl (version 2.1.1).</p>
+                    text: "<h1>Chiaki-pd</h1><p>Windows x64 PlayStation Remote Play client (version %1).</p>
 
                         <p>This program is free software: you can redistribute it and/or modify
                         it under the terms of the GNU Affero General Public License version 3

@@ -2,11 +2,11 @@
 
 !!! Abstract "Site Purpose"
 
-    This site serves to get you up and running with chiaki-ng!
+    This site serves to get you up and running with chiaki-pd!
 
 ## Getting Started
 
-Start by visiting the [Setup section](setup/index.md){target="_blank" rel="noopener"} and following each of the subsections to learn how to setup `chiaki-ng`.
+Start by visiting the [Setup section](setup/index.md){target="_blank" rel="noopener"} and following each of the subsections to learn how to set up `chiaki-pd`.
 
 ## Supporting
 
@@ -14,23 +14,23 @@ Start by visiting the [Setup section](setup/index.md){target="_blank" rel="noope
 
 ## Getting Updates
 
-Visit [chiaki-ng Releases](updates/releases.md){target="_blank" rel="noopener"} for instructions on updating to the newest release, with notes for each release.
+Visit [Chiaki-pd Releases](updates/releases.md){target="_blank" rel="noopener"} for instructions on updating to the newest release, with notes for each release.
 
 ## Additional Information
 
-### About Chiaki
+### About Chiaki-pd
 
-[Chiaki](https://git.sr.ht/~thestr4ng3r/chiaki){target="_blank" rel="noopener"} is a "Free and Open Source PlayStation Remote Play Client" licensed under the [GNU Affero General Public License version 3](https://www.gnu.org/licenses/agpl-3.0.html){target="_blank" rel="noopener"} (AGPL V3). This license enables anyone to share and modify the source code to add additional features on the condition that they make those publicly available (copy-left) and also license them under the same AGPL V3 license.
+[Chiaki-pd](https://git.sr.ht/~thestr4ng3r/chiaki){target="_blank" rel="noopener"} is a "Free and Open Source PlayStation Remote Play Client" licensed under the [GNU Affero General Public License version 3](https://www.gnu.org/licenses/agpl-3.0.html){target="_blank" rel="noopener"} (AGPL V3). This license enables anyone to share and modify the source code to add additional features on the condition that they make those publicly available (copy-left) and also license them under the same AGPL V3 license.
 
-### About `chiaki-ng`
+### About `chiaki-pd`
 
-`chiaki-ng` aims to serve as a next generation of Chiaki bringing new features and changes to the existing project which is now in maintenance mode. It is available on Linux, Windows, and MacOS.
+`chiaki-pd` is a PlayStation Remote Play client focused on the current project and its custom feature set. It is available in this repository with project-specific builds and documentation.
 
-!!! Question "Where is `chiaki-ng` available?"
+!!! Question "Where is `chiaki-pd` available?"
 
-    There is a flatpak on flathub for Linux (https://flathub.org/apps/io.github.streetpea.Chiaki4deck){target="_blank" rel="noopener"} as well as packages for Linux, Windows, and macOS on Apple Silicon (arm64) on the [releases page](https://github.com/chiaki-ng/chiaki-ng/releases){target="_blank" rel="noopener"}. Intel macOS (x86_64/amd64) builds are no longer produced or tested by GitHub Actions. See the [Installation section](setup/installation.md){target="_blank" rel="noopener"} to get started.
+    Current project builds and releases are published on the [Chiaki-pd releases page](https://github.com/MonsieurKas/chiaki-pd/releases){target="_blank" rel="noopener"}. See the [Installation section](setup/installation.md){target="_blank" rel="noopener"} to get started.
     
-For users that want to build from source, I have also provided the updated source code on the accompanying GitHub repo (the link to the GitHub is on the top right [top left menu on mobile] of the site banner you see if you scroll to the top of any page). Instructions for this are in the [DIY section](diy/buildit.md){target="_blank" rel="noopener"}. As it stands, a lot of the documentation applies to the general Chiaki flatpak in addition to the `chiaki-ng` flatpak, but instructions are specifically tailored to `chiaki-ng` and the updates included therein. To use this documentation with the Chiaki flatpak replace `io.github.streetpea.Chiaki4deck` with `re.chiaki.Chiaki` where applicable and note that the features listed in the [Updates section](updates/done.md){target="_blank" rel="noopener"} will not work with that version (they only work with `chiaki-ng` until the main `Chiaki` flatpak gets an update.)
+For users that want to build from source, the updated source code is available in the accompanying GitHub repository. Instructions for this are in the [DIY section](diy/buildit.md){target="_blank" rel="noopener"}.
 
 ## Submitting Documentation Updates
 
@@ -38,16 +38,16 @@ If you want to update the documentation to add helpful information of your own, 
 
 ## Making Suggestions for Improvements to the Documentation
 
-Please submit general issues to the [chiaki-ng GitHub](https://github.com/chiaki-ng/chiaki-ng/issues){target="_blank" rel="noopener"} as well as specific issues related to a given page by clicking the :material-heart-broken: underneath "Was this page helpful?" and opening the feedback form for the page you think needs updating.
+Please submit general issues to the [Chiaki-pd GitHub](https://github.com/MonsieurKas/chiaki-pd/issues){target="_blank" rel="noopener"} as well as specific issues related to a given page by clicking the :material-heart-broken: underneath "Was this page helpful?" and opening the feedback form for the page you think needs updating.
 
 ## Acknowledgements
 
 * Thanks to the following individuals:
-    - Chiaki Authors (including but not limited to Florian Märkl)
-    - Reddit users and others who have helped me in my personal Chiaki journey such as u/mintcu7000 with his getting started guide on Reddit
+    - Chiaki-pd Authors (including but not limited to Florian Märkl)
+    - Reddit users and others who have helped me in my personal Chiaki-pd journey such as u/mintcu7000 with his getting started guide on Reddit
     - Egoistically for the RGB update patch
     - Florian Grill for his gracious help with reverse engineering the PlayStation remote play protocols
-    - Kirin Ghost for creating chiaki-ng artwork
+    - Kirin Ghost for creating Chiaki-pd artwork
 
 * Thanks to the following open-source projects for inspiration around Steam Deck gyro and haptics:
     - [Steam Controller Singer](https://github.com/Roboron3042/SteamControllerSinger){target="_blank" rel="noopener"}

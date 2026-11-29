@@ -5,12 +5,12 @@ set -Eeo pipefail
 
 # Allow users to override preset variables on command line via exports 
 #(i.e. export config_path=${HOME}/my_fav_path) before running script
-config_path=${config_path:-"${HOME}/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki"}
-config_file=${config_file:-"${config_path}/Chiaki.conf"}
+config_path=${config_path:-"${HOME}/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd"}
+config_file=${config_file:-"${config_path}/Chiaki-pd.conf"}
 if ! [ -f "${config_file}" ]
 then
     echo "Config file: ${config_file} does not exist" >&2
-    echo "Please run your flatpak at least once with: flatpak run io.github.streetpea.Chiaki4deck and try again" >&2
+    echo "Please run your flatpak at least once with: flatpak run io.github.monsieurkas.Chiaki-pd and try again" >&2
     exit 2
 fi
 if ! grep regist_key < "${config_file}" &>/dev/null
@@ -112,10 +112,10 @@ select_addr()
 
 append_discover_wakeup()
 {
-    cat <<-EOF >> "$config_path/Chiaki-launcher.sh"
+    cat <<-EOF >> "$config_path/Chiaki-pd-launcher.sh"
 	SECONDS=0
 	# Wait for console to be in sleep/rest mode or on (otherwise console isn't available)
-	ps_status="\$(flatpak run io.github.streetpea.Chiaki4deck discover -h \${addr} 2>/dev/null)"
+	ps_status="\$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h \${addr} 2>/dev/null)"
 	while ! echo "\${ps_status}" | grep -q 'ready\|standby'
 	do
 	    if [ \${SECONDS} -gt ${wait_timeout} ]
@@ -128,13 +128,13 @@ append_discover_wakeup()
 	        fi
 	    fi
 	    sleep 1
-	    ps_status="\$(flatpak run io.github.streetpea.Chiaki4deck discover -h \${addr} 2>/dev/null)"
+	    ps_status="\$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h \${addr} 2>/dev/null)"
 	done
 
 	# Wake up console from sleep/rest mode if not already awake
 	if ! echo "\${ps_status}" | grep -q ready
 	then
-	    flatpak run io.github.streetpea.Chiaki4deck wakeup -${ps_console} -h \${addr} -r '${regist_key}' 2>/dev/null
+	    flatpak run io.github.monsieurkas.Chiaki-pd wakeup -${ps_console} -h \${addr} -r '${regist_key}' 2>/dev/null
 	fi
 
 	# Wait for PlayStation to report ready status, exit script on error if it never happens.
@@ -150,7 +150,7 @@ append_discover_wakeup()
 	        fi
 	    fi
 	    sleep 1
-	    ps_status="\$(flatpak run io.github.streetpea.Chiaki4deck discover -h \${addr} 2>/dev/null)"
+	    ps_status="\$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h \${addr} 2>/dev/null)"
 	done
 	EOF
 }
@@ -273,7 +273,7 @@ do
 done
 
 # Create script
-cat <<EOF > "$config_path/Chiaki-launcher.sh"
+cat <<EOF > "$config_path/Chiaki-pd-launcher.sh"
 #!/usr/bin/env bash
 
 connect_error_loc()
@@ -311,7 +311,7 @@ if [ -n "${away_addr}" ]
 then
 	if [ ${ps_console} -eq 5 ]
 	then
-		cat <<-EOF >> "$config_path/Chiaki-launcher.sh"
+		cat <<-EOF >> "$config_path/Chiaki-pd-launcher.sh"
 		if [ "\$(iwgetid -r)" == "${home_ssid}" ]
 		then
 		    addr="${home_addr}"
@@ -326,13 +326,13 @@ then
     # Discover doesn't work on remote network for PS4 so just sleep for a bit and hope for the best when connecting to PS4 remotely
 	# Worst case: it didn't wait long enough and you can simply re-run the script to connect
 	else
-		cat <<-EOF >> "$config_path/Chiaki-launcher.sh"
+		cat <<-EOF >> "$config_path/Chiaki-pd-launcher.sh"
 		if [ "\$(iwgetid -r)" == "${home_ssid}" ]
 		then
 		    addr="${home_addr}"
 		    SECONDS=0
 		    # Wait for console to be in sleep/rest mode or on (otherwise console isn't available)
-		    ps_status="\$(flatpak run io.github.streetpea.Chiaki4deck discover -h \${addr} 2>/dev/null)"
+		    ps_status="\$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h \${addr} 2>/dev/null)"
 		    while ! echo "\${ps_status}" | grep -q 'ready\|standby'
 		    do
 		        if [ \${SECONDS} -gt ${wait_timeout} ]
@@ -340,13 +340,13 @@ then
 		            connect_error_loc
 		        fi
 	            sleep 1
-	            ps_status="\$(flatpak run io.github.streetpea.Chiaki4deck discover -h \${addr} 2>/dev/null)"
+	            ps_status="\$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h \${addr} 2>/dev/null)"
 		    done
 
 		    # Wake up console from sleep/rest mode if not already awake
 		    if ! echo "\${ps_status}" | grep -q ready
 		    then
-		        flatpak run io.github.streetpea.Chiaki4deck wakeup -${ps_console} -h \${addr} -r '${regist_key}' 2>/dev/null
+		        flatpak run io.github.monsieurkas.Chiaki-pd wakeup -${ps_console} -h \${addr} -r '${regist_key}' 2>/dev/null
 		    fi
 
 		    # Wait for PlayStation to report ready status, exit script on error if it never happens.
@@ -362,19 +362,19 @@ then
 		            fi
 		        fi
 		        sleep 1
-		        ps_status="\$(flatpak run io.github.streetpea.Chiaki4deck discover -h \${addr} 2>/dev/null)"
+		        ps_status="\$(flatpak run io.github.monsieurkas.Chiaki-pd discover -h \${addr} 2>/dev/null)"
 		    done
 		else
 		    addr="${away_addr}"
 		    SECONDS=0
 		    # Wake up console from sleep/rest mode if not already awake
-		    flatpak run io.github.streetpea.Chiaki4deck wakeup -${ps_console} -h \${addr} -r '${regist_key}' 2>/dev/null
+		    flatpak run io.github.monsieurkas.Chiaki-pd wakeup -${ps_console} -h \${addr} -r '${regist_key}' 2>/dev/null
 		    sleep 10
 		fi
 		EOF
 	fi
 else
-	cat <<-EOF >> "$config_path/Chiaki-launcher.sh"
+	cat <<-EOF >> "$config_path/Chiaki-pd-launcher.sh"
 	addr="${home_addr}"
 	local=true
 
@@ -382,13 +382,13 @@ else
 	append_discover_wakeup
 fi
 
-cat <<EOF >> "$config_path/Chiaki-launcher.sh"
-# Begin playing PlayStation remote play via Chiaki on your Steam Deck :)
-flatpak run io.github.streetpea.Chiaki4deck --passcode "${login_passcode}" --${mode} stream $(printf %q "${server_nickname}") \${addr}
+cat <<EOF >> "$config_path/Chiaki-pd-launcher.sh"
+# Begin playing PlayStation remote play via Chiaki-pd on your Steam Deck :)
+flatpak run io.github.monsieurkas.Chiaki-pd --passcode "${login_passcode}" --${mode} stream $(printf %q "${server_nickname}") \${addr}
 EOF
 
 # Make script executable
-chmod +x "$config_path/Chiaki-launcher.sh"
+chmod +x "$config_path/Chiaki-pd-launcher.sh"
 
 # Test script
 while true
@@ -398,10 +398,10 @@ do
     case "${response}" in 
         [yY] ) 
             echo -e "\nsounds good, launching script now..."
-            "$config_path/Chiaki-launcher.sh"
+            "$config_path/Chiaki-pd-launcher.sh"
             break;;
         [nN] ) 
-            echo -e "\nok, try it later with: \n$config_path/Chiaki-launcher.sh\n";
+            echo -e "\nok, try it later with: \n$config_path/Chiaki-pd-launcher.sh\n";
             break;;
         * ) 
             echo -e "\nInvalid response, please enter y or n\n";;
