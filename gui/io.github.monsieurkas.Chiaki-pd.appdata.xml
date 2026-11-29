@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop">
-  <id>io.github.streetpea.Chiaki4deck</id>
-  <launchable type="desktop-id">chiaking.desktop</launchable>
-  <name>chiaki-ng</name>
+  <id>io.github.monsieurkas.Chiaki-pd</id>
+  <launchable type="desktop-id">chiaki-pd.desktop</launchable>
+  <name>Chiaki-pd</name>
   <summary>Free and Open Source Client for PlayStation Remote Play</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-only</project_license>
   <developer_name>Street Pea</developer_name>
-  <url type="homepage">https://chiaki-ng.github.io/chiaki-ng/</url>
+  <url type="homepage">https://github.com/MonsieurKas/chiaki-pd</url>
   <url type="donation">https://buymeacoffee.com/streetpea</url>
-  <url type="help">https://chiaki-ng.github.io/chiaki-ng/setup/</url>
-  <url type="bugtracker">https://github.com/chiaki-ng/chiaki-ng/issues</url>
+  <url type="help">https://github.com/MonsieurKas/chiaki-pd</url>
+  <url type="bugtracker">https://github.com/MonsieurKas/chiaki-pd/issues</url>
   <url type="contact">https://discord.gg/tAMbRuwXDH</url>
   <description>
     <p>
-      chiaki-ng is the next-generation of Chiaki, adding new features and ongoing support as the original project (Chiaki) is in maintenance mode. It is a free and Open Source Client for PlayStation 4 and PlayStation 5 Remote Play. It can be used to play in real time on a PlayStation as long as there is a network connection.
+      Chiaki-pd is a free and open source client for PlayStation 4 and PlayStation 5 Remote Play. It is focused on a polished Windows-first experience with modern UI and streaming improvements.
     </p>
   </description>
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/chiaki-ng/chiaki-ng/main/assets/screenshot.png</image>
+      <image>https://raw.githubusercontent.com/MonsieurKas/chiaki-pd/main/assets/screenshot.png</image>
     </screenshot>
   </screenshots>
   <update_contact>streetpea@proton.me</update_contact>
@@ -139,7 +139,7 @@
           <li>fix unstreamable content message not appearing in some instances</li>
           <li>fix issue causing L2 adaptive trigger to lock in certain games</li>
           <li>fix controller mapping appearing for Steam Virtual controllers</li>
-          <li>fix Steam Deck desktop mode controller mode (activated by holding options button) not working with chiaki-ng</li>
+          <li>fix Steam Deck desktop mode controller mode (activated by holding options button) not working with chiaki-pd</li>
           <li>fix Google Stadia controller mapping</li>
           <li>fix controller navigation temporarily losing focus in certain edge cases</li>
         </ul>
@@ -149,7 +149,7 @@
       <description>
         <p>This release provides the following improvements:</p>
         <ul>
-          <li>fix bug that can cause chiaki-ng to fail to start after new PlayStation firmware update if user has a login pin adn some other edge cases</li>
+          <li>fix bug that can cause chiaki-pd to fail to start after new PlayStation firmware update if user has a login pin adn some other edge cases</li>
         </ul>
       </description>
     </release>
@@ -174,7 +174,7 @@
         <p>This release provides the following improvements:</p>
         <ul>
           <li>Adds dpad touch emulation to use the dpad for touchscreen touches and swipes see dpad touch emulation</li>
-          <li>Adds --exit-app-on-stream-exit option to exit chiaki-ng immediately after closing a streaming session</li>
+          <li>Adds --exit-app-on-stream-exit option to exit chiaki-pd immediately after closing a streaming session</li>
           <li>Fix registration issues related to broadcast settings by automatically detecting when broadcast should be used</li>
           <li>Reset motion controls when necessary to prevent jumping to position when using motion controls to aim in games that activate motion controls via a trigger press such as Resident Evil 4 Remake</li>
           <li>Fix bug where upnp discovery could take too long, causing the remote connection via PSN to fail</li>
@@ -198,7 +198,7 @@
       <description>
         <p>This release provides the following improvements:</p>
         <ul>
-          <li>adds Controllers section to chiaki-ng settings which allows you to configure the mapping for your controller (especially nice for mapping Xbox and Switch controllers to PlayStation inputs)</li>
+          <li>adds Controllers section to chiaki-pd settings which allows you to configure the mapping for your controller (especially nice for mapping Xbox and Switch controllers to PlayStation inputs)</li>
           <li>adds Custom renderer option which allows you to configure your renderer options very granularly with the options at https://libplacebo.org/options/</li>
           <li>add defaults to all settings so users are aware of the defaults/which settings they've changed</li>
           <li>add different haptic rumble intensity settings for users to configure if the default is not to their liking</li>
@@ -217,10 +217,10 @@
       <description>
         <p>This release provides the following improvements:</p>
         <ul>
-          <li>fix issue where sleeping your client device on Linux would cause chiaki-ng to crash</li>
+          <li>fix issue where sleeping your client device on Linux would cause chiaki-pd to crash</li>
           <li>give user link to use in a browser when using psn login in game mode on Steam Deck</li>
           <li>creating Steam shortcut improvements (i.e., add a timestamp to the backup file so multiple can be saved and not allowing creating another shortcut while currently creating one)</li>
-          <li>scale the official Steam icons for chiaki-ng used in the create a Steam shortcut button to the appropriate sizes to fix pause will scrolling through Steam menu with chiaki-ng added as a non-steam game in Steam big-picture mode</li>
+          <li>scale the official Steam icons for chiaki-pd used in the create a Steam shortcut button to the appropriate sizes to fix pause will scrolling through Steam menu with chiaki-pd added as a non-steam game in Steam big-picture mode</li>
         </ul>
       </description>
     </release>
@@ -228,7 +228,7 @@
       <description>
         <p>This release provides the following improvements:</p>
         <ul>
-          <li>changes name and artwork for chiaki-ng</li>
+          <li>changes name and artwork for chiaki-pd</li>
           <li>changes current profile when using --profile option</li>
         </ul>
       </description>
@@ -259,7 +259,7 @@
           <li>Enable more network types to work with remote connection via PSN (Note: some can only be made to work a % of the time due to limitations with remote play imposed by Sony)</li>
           <li>Export/import option for settings to transfer across devices/platforms</li>
           <li>Adds auto hw decoder option which is now the default. It chooses the best decoder for your platform from the available decoders</li>
-          <li>Make chiaki-ng ipv6 compatible (ipv6 not yet supported by remote play on the console [i.e., in Sony's PlayStation firmware] so can't be used yet)</li>
+          <li>Make chiaki-pd ipv6 compatible (ipv6 not yet supported by remote play on the console [i.e., in Sony's PlayStation firmware] so can't be used yet)</li>
         </ul>
       </description>
     </release>
@@ -359,7 +359,7 @@
     </release>
     <release date="2024-01-15" version="1.6.0">
       <description>
-        <p>This release brings a new user interface to chiaki-ng including:</p>
+        <p>This release brings a new user interface to chiaki-pd including:</p>
         <ul>
           <li>New touch-friendly and controller navigable GUI</li>
           <li>Resume connection from sleep mode on Steam Deck.</li>
@@ -381,9 +381,9 @@
     </release>
     <release date="2023-12-10" version="1.5.0">
       <description>
-        <p>This release brings HDR to chiaki-ng including:</p>
+        <p>This release brings HDR to chiaki-pd including:</p>
         <ul>
-          <li>Adds HDR support for chiaki-ng perfect with the Steam Deck OLED.</li>
+          <li>Adds HDR support for chiaki-pd perfect with the Steam Deck OLED.</li>
           <li>New libplacebo vulkan renderer with better picture quality due to post-processing techniques like debanding (now the default renderer)</li>
           <li>Adds option to use controller by positional layout instead of button labels (particularly for Nintendo-style controllers)</li>
           <li>Adds launcher script for appimage</li>
