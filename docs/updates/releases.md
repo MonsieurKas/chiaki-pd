@@ -1,45 +1,45 @@
-# `chiaki-ng` Releases
+# `chiaki-pd` Releases
 ## Moving to FlatHub
 
 !!! Caution "Legacy Repo Deprecation"
 
-    `chiaki-ng` is now on flathub. If you previously installed `chiaki-ng` via the konsole the flatpak has changed to `io.github.streetpea.chiaki-ng`. The old repo is now **deprecated** in favor of using Flathub since Flathub is added by default to the Steam Deck and the hosting is at no cost to the project (unlike the initial repo). While the software will still be accessible from the old repo, it is encouraged for users to switch over.
+    `chiaki-pd` is now on flathub. If you previously installed `chiaki-pd` via the konsole the flatpak has changed to `io.github.streetpea.chiaki-pd`. The old repo is now **deprecated** in favor of using Flathub since Flathub is added by default to the Steam Deck and the hosting is at no cost to the project (unlike the initial repo). While the software will still be accessible from the old repo, it is encouraged for users to switch over.
 
 To migrate to the flathub repo do the following:
 
-1. Move chiaki-ng's configuration files to their new location
+1. Move chiaki-pd's configuration files to their new location
 
     ``` bash
-    mv ~/.var/app/re.chiaki.Chiaki4deck ~/.var/app/io.github.streetpea.Chiaki4deck
+    mv ~/.var/app/re.chiaki.Chiaki-pd ~/.var/app/io.github.monsieurkas.Chiaki-pd
     ```
 
-2. Update automatic launcher script to use `io.github.streetpea.Chiaki4deck`
+2. Update automatic launcher script to use `io.github.monsieurkas.Chiaki-pd`
 
     ``` bash
-    sed -i 's/re.chiaki.Chiaki4deck/io.github.streetpea.Chiaki4deck/g' ~/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki-launcher.sh 
+    sed -i 's/re.chiaki.Chiaki-pd/io.github.monsieurkas.Chiaki-pd/g' ~/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd-launcher.sh 
     ```
 
-3. Uninstall the existing legacy `chiaki-ng` flatpak
+3. Uninstall the existing legacy `chiaki-pd` flatpak
 
     ``` bash
-    flatpak uninstall -y re.chiaki.Chiaki4deck
+    flatpak uninstall -y re.chiaki.Chiaki-pd
     ```
 
-4. Install chiaki-ng from flathub using Discover store app or
+4. Install chiaki-pd from flathub using Discover store app or
 
     ``` bash
-    flatpak install -y --user flathub io.github.streetpea.Chiaki4deck
+    flatpak install -y --user flathub io.github.monsieurkas.Chiaki-pd
     ```
 
 5. Change properties of non-steam game to point to:
 
     ``` bash
-    /home/deck/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki-launcher.sh
+    /home/deck/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd-launcher.sh
     ```
 
-## Updating `chiaki-ng`
+## Updating `chiaki-pd`
 
-In order to update your already installed `chiaki-ng` to the newest version, either:
+In order to update your already installed `chiaki-pd` to the newest version, either:
 
 === "Linux Flatpak"
 
@@ -49,16 +49,16 @@ In order to update your already installed `chiaki-ng` to the newest version, eit
 
     - Update via the `konsole` with:
 
-        === "chiaki-ng Installed Via Discover Store"
+        === "chiaki-pd Installed Via Discover Store"
 
             ``` bash
-            flatpak update -y io.github.streetpea.Chiaki4deck
+            flatpak update -y io.github.monsieurkas.Chiaki-pd
             ```
 
-        === "chiaki-ng Legacy Install Via Konsole"
+        === "chiaki-pd Legacy Install Via Konsole"
 
             ``` bash
-            flatpak update --user -y re.chiaki.Chiaki4deck
+            flatpak update --user -y re.chiaki.Chiaki-pd
             ```
 
 === "MacOS Brew"
@@ -66,12 +66,12 @@ In order to update your already installed `chiaki-ng` to the newest version, eit
     - Update via the terminal with:
 
         ``` bash
-        brew install --cask streetpea/streetpea/chiaki-ng
+        brew install --cask streetpea/streetpea/chiaki-pd
         ```
 
 === "Windows/MacOS/Linux Appimage"
 
-     Download the appropriate package from the [releases page](https://github.com/chiaki-ng/chiaki-ng/releases){target="_blank" rel="noopener"} on GitHub (for macOS, use the Apple Silicon `-arm64` package; Intel `-amd64`/`-x86_64` packages are no longer built)
+     Download the appropriate package from the [releases page](https://github.com/MonsieurKas/chiaki-pd/releases){target="_blank" rel="noopener"} on GitHub (for macOS, use the Apple Silicon `-arm64` package; Intel `-amd64`/`-x86_64` packages are no longer built)
 
 ## Releases (Newest First)
 
@@ -186,7 +186,7 @@ Small patch update:
 - fix unstreamable content message not appearing in some instances
 - fix issue causing L2 adaptive trigger to lock in certain games
 - fix controller mapping appearing for Steam Virtual controllers
-- fix Steam Deck desktop mode controller mode (activated by holding options button) not working with chiaki-ng
+- fix Steam Deck desktop mode controller mode (activated by holding options button) not working with chiaki-pd
 - fix Google Stadia controller mapping
 - fix controller navigation temporarily losing focus in certain edge cases
 
@@ -195,7 +195,7 @@ Small patch update:
 Small patch update:
 
 - add Linux arm64 appimage
-- fix bug that can cause chiaki-ng to fail to start after new PlayStation firmware update if user has a login pin and in some other edge cases
+- fix bug that can cause chiaki-pd to fail to start after new PlayStation firmware update if user has a login pin and in some other edge cases
 
 ### 1.9.2
 
@@ -219,7 +219,7 @@ Small patch update:
 Small patch update:
 
 - Adds dpad touch emulation to use the dpad for touchscreen touches and swipes [see dpad touch emulation](../setup/controlling.md#dpad-touch-emulation){target="_blank" rel="noopener"}
-- Add --exit-app-on-stream-exit option to exit `chiaki-ng` immediately after closing a streaming session
+- Add --exit-app-on-stream-exit option to exit `chiaki-pd` immediately after closing a streaming session
 - Fix registration issues related to broadcast settings by automatically detecting when broadcast should be used
 - Reset motion controls when necessary to prevent jumping to position when using motion controls to aim in games that activate motion controls via a trigger press such as Resident Evil 4 Remake
 - Fix bug where upnp discovery could take too long, causing the remote connection via PSN to fail
@@ -234,15 +234,15 @@ Small patch update:
 - Make key mapping dialog navigable with controller
 - Disable zero-copy for hw cards that don't support it
 - Increase wait time for DualSense haptics of DualSense edge to come online to 15 seconds
-- Add homebrew cask for `chiaki-ng` for MacOS
+- Add homebrew cask for `chiaki-pd` for MacOS
 - Fix an error causing a crash when random stun allocation was used for remote connection via PSN
 - Fix a memory leak in remote connection via PSN
 
 ### 1.9.0
 
-Brings ability to set controller mappings for chiaki-ng
+Brings ability to set controller mappings for chiaki-pd
 
-- adds **Controllers** section to chiaki-ng settings which allows you to configure the mapping for your controller (especially nice for mapping Xbox and Switch controllers to PlayStation inputs)
+- adds **Controllers** section to chiaki-pd settings which allows you to configure the mapping for your controller (especially nice for mapping Xbox and Switch controllers to PlayStation inputs)
 
     !!!Note "Controllers mapped via Steam"
 
@@ -266,17 +266,17 @@ Brings ability to set controller mappings for chiaki-ng
 Small patch update
 
 - enable haptic feedback for DualSense on MacOS (see [enabling haptic feedback for DualSense on MacOS](../setup/controlling.md#enabling-dualsense-haptics-on-macos){target="_blank" rel="noopener"})
-- fix issue where sleeping your client device on Linux would cause chiaki-ng to crash
+- fix issue where sleeping your client device on Linux would cause chiaki-pd to crash
 - give user link to use in a browser when using psn login in game mode on Steam Deck
 - creating Steam shortcut improvements (i.e., add a timestamp to the backup file so multiple can be saved and not allowing creating another shortcut while currently creating one)
-- scale the official Steam icons for chiaki-ng used in the create a Steam shortcut button to the appropriate sizes to fix pause will scrolling through Steam menu with chiaki-ng added as a non-steam game in Steam big-picture mode
+- scale the official Steam icons for chiaki-pd used in the create a Steam shortcut button to the appropriate sizes to fix pause will scrolling through Steam menu with chiaki-pd added as a non-steam game in Steam big-picture mode
 - changes MacOS icons to give them the "MacOS" style (i.e., rounded edges, etc.)
 
 ### 1.8.0
 
-Name change to chiaki-ng
+Name change to chiaki-pd
 
-- changes name and artwork for chiaki-ng
+- changes name and artwork for chiaki-pd
 - changes current profile when using --profile option
 
 ### 1.7.4
@@ -303,7 +303,7 @@ Provides unique remote and local Stream Settings for each console (PS4/PS5)
 - Enable more network types to work with remote connection via PSN (Note: some can only be made to work a % of the time due to limitations with remote play imposed by Sony)
 - Export/import option for settings to transfer across devices/platforms
 - Adds `auto` hw decoder option which is now the default. It chooses the best decoder for your platform from the available decoders
-- Make chiaki-ng ipv6 compatible (ipv6 not yet supported by remote play on the console [i.e., in Sony's PlayStation firmware] so can't be used yet)
+- Make chiaki-pd ipv6 compatible (ipv6 not yet supported by remote play on the console [i.e., in Sony's PlayStation firmware] so can't be used yet)
 
 ### 1.7.1
 
@@ -416,7 +416,7 @@ Small patch release
 
 HDR support
 
-- Adds HDR support for chiaki-ng perfect with the Steam Deck OLED ([see the configuration section](../setup/configuration.md#hdr-high-dynamic-range) for more details).
+- Adds HDR support for chiaki-pd perfect with the Steam Deck OLED ([see the configuration section](../setup/configuration.md#hdr-high-dynamic-range) for more details).
 - New libplacebo vulkan renderer with better picture quality due to post-processing techniques like debanding (now the default renderer)
 - Adds option to use controller by positional layout instead of button labels (particularly for Nintendo-style controllers)
 - Adds launcher script for appimage
@@ -433,8 +433,8 @@ Small patch release
 
 Mic support
 
-- Adds mic support to chiaki-ng
-- Noise suppression and echo cancelling for mic configurable in the chiaki-ng menu
+- Adds mic support to chiaki-pd
+- Noise suppression and echo cancelling for mic configurable in the chiaki-pd menu
 
 !!! Question "Why doesn't my bluetooth headset mic show up as an available microphone on Steam Deck?"
 
@@ -442,7 +442,7 @@ Mic support
 
 #### Update Actions for Existing Users
 
-1. [Updating `chiaki-ng`](#updating-chiaki-ng)
+1. [Updating `chiaki-pd`](#updating-chiaki-pd)
 
 2. [Optional] Switch to the new default control layout `chiaki4deck+ mic` which adds toggle mic mute to `L4`. Alternatively, you can manually add toggle mic mute to a button of your choice by mapping ++ctrl+m++ to that button.
 
@@ -458,7 +458,7 @@ Small patch release
 
 Small cosmetic release
 
-- Update icons and display name to `chiaki-ng`
+- Update icons and display name to `chiaki-pd`
 
 ### 1.3.2
 
@@ -477,7 +477,7 @@ Small patch release
 - Fixed gyro mapping regression (causing drift in some games [i.e., Dreams])
 - Updated HIDAPI (dependency) to 0.13.1 due to critical bug in release 0.13.0
 
-Install update following [updating `chiaki-ng`](#updating-chiaki-ng).
+Install update following [updating `chiaki-pd`](#updating-chiaki-pd).
 
 ### 1.3.0
 
@@ -486,11 +486,11 @@ Install update following [updating `chiaki-ng`](#updating-chiaki-ng).
 - Adaptive triggers with DualSense (via USB or Bluetooth)
 - Automation script tweaks (allow using hostname and specifying external IP / hostname in addition to local one)
 - Documentation Updates (new DIY sections on building docs + development builds on Steam Deck + document various 1.3.0 features and changes for new and existing users)
-- Bug fixes (audio bug causing crash in base Chiaki fixed, mismatch between cli and automation script leading and lagging space handling fixed, etc.)
+- Bug fixes (audio bug causing crash in base Chiaki-pd fixed, mismatch between cli and automation script leading and lagging space handling fixed, etc.)
 
 #### Update Actions for Existing Users
 
-1. [Updating `chiaki-ng`](#updating-chiaki-ng)
+1. [Updating `chiaki-pd`](#updating-chiaki-pd)
 
 2. [Optional] Enable the experimental PlayStation 5 features (enables PlayStation 5 haptics for Steam Deck and DualSense [via USB] and adaptive triggers for DualSense [via USB or bluetooth]).
 
@@ -498,7 +498,7 @@ Install update following [updating `chiaki-ng`](#updating-chiaki-ng).
 
         ![Enable PlayStation 5 Features](images/EnablePlayStation5Features.png)
 
-    2. [If you are using a DualSense] Turn off Steam Input for the DualSense following the "Turning off Steam Input" tab in [this section](../setup/controlling.md#enabling-chiaki-ng-to-work-with-dualsense-dualshock-4){target="_blank" rel="noopener"}.
+    2. [If you are using a DualSense] Turn off Steam Input for the DualSense following the "Turning off Steam Input" tab in [this section](../setup/controlling.md#enabling-chiaki-pd-to-work-with-dualsense-dualshock-4){target="_blank" rel="noopener"}.
 
 3. [Optional] Add an external IP/hostname to the automation by revisiting (running back through) the [Automation section](../setup/automation.md){target="_blank" rel="noopener"}. Doing this will make the automation use your external address if you aren't connected to your home wireless network.
 
@@ -508,17 +508,17 @@ Install update following [updating `chiaki-ng`](#updating-chiaki-ng).
     
 ### 1.2.0
 
-`chiaki-ng`'s 2nd update since initial release.
+`chiaki-pd`'s 2nd update since initial release.
 
 #### What You Need to Do to Update
 
-1. [Updating `chiaki-ng`](#updating-chiaki-ng)
+1. [Updating `chiaki-pd`](#updating-chiaki-pd)
 
-2. Updating your controller config to the new default (`chiaki-ng+`) and/or updating your custom controller layouts to take advantage of native touchscreen / trackpad controls. See the [Controller Options](../setup/controlling.md#default-controller-profile){target="_blank" rel="noopener"} section for details.
+2. Updating your controller config to the new default (`chiaki-pd+`) and/or updating your custom controller layouts to take advantage of native touchscreen / trackpad controls. See the [Controller Options](../setup/controlling.md#default-controller-profile){target="_blank" rel="noopener"} section for details.
 
     - Using the Default Controller Profile (Recommended Starting Point):
     
-        Open the `chiaki-ng` [Controller Options](../setup/controlling.md#default-controller-profile){target="_blank" rel="noopener"} section, browsing the `COMMUNITY LAYOUTS` tab for the `chiaki4deck+` config, downloading it, and setting it as your new layout.
+        Open the `chiaki-pd` [Controller Options](../setup/controlling.md#default-controller-profile){target="_blank" rel="noopener"} section, browsing the `COMMUNITY LAYOUTS` tab for the `chiaki4deck+` config, downloading it, and setting it as your new layout.
         
         [Approximate Time Estimate: 1 minute]
         
@@ -531,17 +531,17 @@ Install update following [updating `chiaki-ng`](#updating-chiaki-ng).
 3. [OPTIONAL] If you have a PlayStation Login Passcode and want entering it to be automated, please revisit (run back through) the [Automation section](../setup/automation.md){target="_blank" rel="noopener"} (don't need to revisit any of the other sections). This is really quick if you use the "Automated Instructions (Recommended)" Tab. [Approximate Time Estimate: 5 minutes]
 
     !!! Success
-        Once your script is updated, since it will be in the same location as before, the Game Mode and controller setup will automatically carry over to this updated automation script. Thus, after revisiting the [Automation section](../setup/automation.md){target="_blank" rel="noopener"}, you can immediately go back to using `chiaki-ng`.
+        Once your script is updated, since it will be in the same location as before, the Game Mode and controller setup will automatically carry over to this updated automation script. Thus, after revisiting the [Automation section](../setup/automation.md){target="_blank" rel="noopener"}, you can immediately go back to using `chiaki-pd`.
 
 #### What you Get by Updating
 
-1. Full mapping for the PlayStation touchpad to the Steam Deck's touchscreen and trackpad (you can use either or switch between them if you so choose). See the [touchscreen](../setup/controlling.md#using-steam-deck-controller-touchscreen-in-your-custom-controller-profile){target="_blank" rel="noopener"} and [trackpad](../setup/controlling.md#default-chiaki-ng-layout-trackpad-mapping){target="_blank" rel="noopener"} mapping subsections of the [Controller Options](../setup/controlling.md#default-controller-profile){target="_blank" rel="noopener"} section for details.
+1. Full mapping for the PlayStation touchpad to the Steam Deck's touchscreen and trackpad (you can use either or switch between them if you so choose). See the [touchscreen](../setup/controlling.md#using-steam-deck-controller-touchscreen-in-your-custom-controller-profile){target="_blank" rel="noopener"} and [trackpad](../setup/controlling.md#default-chiaki-pd-layout-trackpad-mapping){target="_blank" rel="noopener"} mapping subsections of the [Controller Options](../setup/controlling.md#default-controller-profile){target="_blank" rel="noopener"} section for details.
 
     !!! note "General Touchscreen and Mouse Support"
         
-        This update adds general touchscreen and mouse support for the PlayStation touchpad. Thus, it's applicable beyond the Steam Deck. With regard to `chiaki-ng`, the Steam Deck is the focus / inspiration for the update.
+        This update adds general touchscreen and mouse support for the PlayStation touchpad. Thus, it's applicable beyond the Steam Deck. With regard to `chiaki-pd`, the Steam Deck is the focus / inspiration for the update.
 
-2. Updated RGB color mapping used in OpenGL widget to be more color accurate thanks to [Egoistically's](https://github.com/Egoistically){target="_blank" rel="noopener"} Chiaki fork. See [Updated RGB Mapping](done.md#updated-rgb-mapping){target="_blank" rel="noopener"} for details and a before and after comparison in Ghost of Tsushima.
+2. Updated RGB color mapping used in OpenGL widget to be more color accurate thanks to [Egoistically's](https://github.com/Egoistically){target="_blank" rel="noopener"} Chiaki-pd fork. See [Updated RGB Mapping](done.md#updated-rgb-mapping){target="_blank" rel="noopener"} for details and a before and after comparison in Ghost of Tsushima.
 
 3. Automatic Login Passcode Entry (For Users with a Login Passcode)
 
@@ -549,22 +549,22 @@ Install update following [updating `chiaki-ng`](#updating-chiaki-ng).
 
 ### 1.1.0
 
-`chiaki-ng`'s 1st update since initial release.
+`chiaki-pd`'s 1st update since initial release.
 
 #### What You Need to Do to Update
 
-1. [Updating `chiaki-ng`](#updating-chiaki-ng)
+1. [Updating `chiaki-pd`](#updating-chiaki-pd)
 
 2. Revisiting (running back through) the [Automation section](../setup/automation.md){target="_blank" rel="noopener"} (don't need to revisit any of the other sections). This is really quick if you use the "Automated Instructions (Recommended)" Tab. 
 
     !!! Success
-        Once your script is updated, since it will be in the same location as before, the Game Mode and controller setup will automatically carry over to this updated automation script. Thus, after revisiting the [Automation section](../setup/automation.md){target="_blank" rel="noopener"}, you can immediately go back to using `chiaki-ng`.
+        Once your script is updated, since it will be in the same location as before, the Game Mode and controller setup will automatically carry over to this updated automation script. Thus, after revisiting the [Automation section](../setup/automation.md){target="_blank" rel="noopener"}, you can immediately go back to using `chiaki-pd`.
 
-3. *[If desired]* Visit the [Using a DualSense and/or DualShock4 Controller with `chiaki-ng`](../setup/controlling.md#using-a-dualsense-andor-dualshock4-controller-with-chiaki-ng){target="_blank" rel="noopener"} to see how to setup native touchpad and gyro controls when playing `chiaki-ng` with the DualShock4 and DualSense controllers.
+3. *[If desired]* Visit the [Using a DualSense and/or DualShock4 Controller with `chiaki-pd`](../setup/controlling.md#using-a-dualsense-andor-dualshock4-controller-with-chiaki-pd){target="_blank" rel="noopener"} to see how to setup native touchpad and gyro controls when playing `chiaki-pd` with the DualShock4 and DualSense controllers.
 
 #### What you Get by Updating
 
-1. PlayStation controller native touchpad + gyro controller support enabled for the flatpak with setup instructions in [Using a DualSense and/or DualShock4 Controller with `chiaki-ng`](../setup/controlling.md#using-a-dualsense-andor-dualshock4-controller-with-chiaki-ng){target="_blank" rel="noopener"}. This is great for when your using a TV or monitor with your Steam Deck.
+1. PlayStation controller native touchpad + gyro controller support enabled for the flatpak with setup instructions in [Using a DualSense and/or DualShock4 Controller with `chiaki-pd`](../setup/controlling.md#using-a-dualsense-andor-dualshock4-controller-with-chiaki-pd){target="_blank" rel="noopener"}. This is great for when your using a TV or monitor with your Steam Deck.
 
 2. Enhanced automated launch
 
@@ -582,7 +582,7 @@ Install update following [updating `chiaki-ng`](#updating-chiaki-ng).
 
 ### 1.0.0
 
-`chiaki-ng's` initial release including the following notable updates:
+`chiaki-pd's` initial release including the following notable updates:
 
 1. 3 view modes for non-standard screen sizes 
 

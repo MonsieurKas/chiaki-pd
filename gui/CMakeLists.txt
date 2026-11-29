@@ -60,13 +60,13 @@ set(SOURCE_FILES
 set(RESOURCE_FILES "")
 
 if(APPLE)
-	list(APPEND RESOURCE_FILES "chiaking.icns")
+	list(APPEND RESOURCE_FILES "chiaki-pd.icns")
 elseif(WIN32)
 	configure_file(
-		${CMAKE_CURRENT_SOURCE_DIR}/chiaking.rc.in
-		${CMAKE_CURRENT_SOURCE_DIR}/chiaking.rc
+		${CMAKE_CURRENT_SOURCE_DIR}/chiaki-pd.rc.in
+		${CMAKE_CURRENT_SOURCE_DIR}/chiaki-pd.rc
 		@ONLY)
-	list(APPEND RESOURCE_FILES "chiaking.rc")
+	list(APPEND RESOURCE_FILES "chiaki-pd.rc")
 endif()
 
 if(CHIAKI_ENABLE_STEAMDECK_NATIVE AND LINUX)
@@ -176,13 +176,13 @@ set_target_properties(chiaki PROPERTIES
 		MACOSX_BUNDLE_BUNDLE_NAME Chiaki-pd
 		MACOSX_BUNDLE_BUNDLE_VERSION ${CHIAKI_VERSION}
 		MACOSX_BUNDLE_COPYRIGHT "thestr4ng3r (AGPLv3)"
-		MACOSX_BUNDLE_GUI_IDENTIFIER "org.streetpea.chiaking"
-		MACOSX_BUNDLE_ICON_FILE chiaking.icns
+		MACOSX_BUNDLE_GUI_IDENTIFIER "org.chiaki.pd"
+		MACOSX_BUNDLE_ICON_FILE chiaki-pd.icns
 		RESOURCE "${RESOURCE_FILES}")
 
 install(TARGETS chiaki
 		RUNTIME DESTINATION bin
 		BUNDLE DESTINATION bin)
-install(FILES chiaking.desktop DESTINATION share/applications)
-install(FILES chiaking.png DESTINATION share/icons/hicolor/512x512/apps)
-install(FILES io.github.streetpea.Chiaki4deck.appdata.xml DESTINATION share/metainfo)
+install(FILES chiaki-pd.desktop DESTINATION share/applications)
+install(FILES chiaki-pd.png DESTINATION share/icons/hicolor/512x512/apps)
+install(FILES io.github.monsieurkas.Chiaki-pd.appdata.xml DESTINATION share/metainfo)

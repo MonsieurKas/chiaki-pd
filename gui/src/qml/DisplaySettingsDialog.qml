@@ -5,7 +5,7 @@ import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Dialogs
 
-import org.streetpea.chiaking
+import org.chiaki.pd
 
 import "controls" as C
 

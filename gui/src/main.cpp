@@ -100,8 +100,8 @@ int real_main(int argc, char *argv[])
 	qRegisterMetaType<ChiakiRegistEventType>();
 	qRegisterMetaType<ChiakiLogLevel>();
 
-	QGuiApplication::setOrganizationName("Chiaki");
-	QGuiApplication::setApplicationName("Chiaki");
+	QGuiApplication::setOrganizationName("Chiaki-pd");
+	QGuiApplication::setApplicationName("Chiaki-pd");
 	QGuiApplication::setApplicationVersion(CHIAKI_VERSION);
 	QGuiApplication::setApplicationDisplayName("Chiaki-pd");
 #if defined(Q_OS_MACOS)
@@ -135,7 +135,7 @@ int real_main(int argc, char *argv[])
 	qputenv("QML_IMPORT_PATH", import_path.toUtf8());
 	// Microsoft's OpenCL, OpenGL and Vulkan Compatibility Pack adds the Dozen driver (Vulkan on
 	// D3D12) beside the GPU's own, and loading it can crash the app even when it isn't used. Where
-	// Dozen is the only Vulkan driver, Vulkan then finds no device and chiaki-ng uses OpenGL,
+	// Dozen is the only Vulkan driver, Vulkan then finds no device and Chiaki-pd uses OpenGL,
 	// which the pack also provides. Setting either variable yourself keeps your choice.
 	if(!qEnvironmentVariableIsSet("VK_LOADER_DRIVERS_DISABLE") && !qEnvironmentVariableIsSet("VK_LOADER_DRIVERS_SELECT"))
 		qputenv("VK_LOADER_DRIVERS_DISABLE", "*dzn*");
@@ -152,7 +152,7 @@ int real_main(int argc, char *argv[])
 	ChiakiErrorCode err = chiaki_lib_init();
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
-		fprintf(stderr, "Chiaki lib init failed: %s\n", chiaki_error_string(err));
+		fprintf(stderr, "Chiaki-pd lib init failed: %s\n", chiaki_error_string(err));
 		return 1;
 	}
 
@@ -171,9 +171,9 @@ int real_main(int argc, char *argv[])
 	QApplication app(argc, argv);
 
 #ifdef Q_OS_MACOS
-	QGuiApplication::setWindowIcon(QIcon(":/icons/chiaking_macos.svg"));
+	QGuiApplication::setWindowIcon(QIcon(":/icons/chiaki-pd_macos.svg"));
 #else
-	QGuiApplication::setWindowIcon(QIcon(":/icons/chiaking.svg"));
+	QGuiApplication::setWindowIcon(QIcon(":/icons/chiaki-pd.svg"));
 #endif
 
 	QCommandLineParser parser;

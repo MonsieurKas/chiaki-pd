@@ -1,8 +1,8 @@
-# Configuring `chiaki-ng`
+# Configuring `chiaki-pd`
 
 ## Registering your PlayStation
 
-=== "New to Using Chiaki/chiaki-ng"
+=== "New to Using Chiaki-pd/chiaki-pd"
 
     1. Set up your PlayStation console for remote play
 
@@ -41,7 +41,7 @@
 
                 2. `Enable turning on PS4 from Network`
 
-    2. Open `chiaki-ng` (click the Steam icon in the bottom left and search for it in the `Games` section via GUI or `flatpak run io.github.streetpea.Chiaki4deck` via `konsole`) and your PlayStation system should be automatically discovered.
+    2. Open `chiaki-pd` (click the Steam icon in the bottom left and search for it in the `Games` section via GUI or `flatpak run io.github.monsieurkas.Chiaki-pd` via `konsole`) and your PlayStation system should be automatically discovered.
 
         ![Unregistered PS5](images/UnregisteredPS5.png)
 
@@ -49,7 +49,7 @@
         
             Make sure your client device (i.e., Steam Deck) is on the same wireless network as your PlayStation system and that the PlayStation console is either on or in sleep/rest mode. If this doesn't work, you can always try restarting your client device (i.e., Steam Deck) and connecting to the network again. If it still doesn't work you can try the Manual Registration step in step 5 below.
 
-    3. Register `chiaki-ng` with PSN to enable remote Play via PSN via the popup
+    3. Register `chiaki-pd` with PSN to enable remote Play via PSN via the popup
 
         ![Remote Play PSN Popup](images/RemotePlayPSNPopup.png)
 
@@ -59,7 +59,7 @@
 
                 If you get a `connection to the server timed out` message, keep on trying to login by hitting ++enter++ every few seconds until you get a different error message such as `Can't connect to the server` or you have tried for at least 20 seconds. If that doesn't work, please try refreshing the page and going through the process again. If you still can't find success, make an attempt using a different browser.
 
-                Unfortunately, we have no control over Sony's site (that gives out auth tokens to access their PSN servers for the remote connection over PSN setup) so we can only give tips on how best to handle the errors that may occur on the page and wish you the best in obtaining your token. Fortunately, once this token is obtained, chiaki-ng will automatically refresh it as needed and only ask for you to create a new token in the event that PSN requires you to generate a new one using your login.
+                Unfortunately, we have no control over Sony's site (that gives out auth tokens to access their PSN servers for the remote connection over PSN setup) so we can only give tips on how best to handle the errors that may occur on the page and wish you the best in obtaining your token. Fortunately, once this token is obtained, chiaki-pd will automatically refresh it as needed and only ask for you to create a new token in the event that PSN requires you to generate a new one using your login.
 
         2. Copy your redirect url from the browser
 
@@ -75,7 +75,7 @@
 
             !!! Danger "Error Message"
 
-                If you obtain an error with a link to Sony's oauth site, it is likely the code from the link has expired and you need to create a new code by logging in again and pasting the url into chiaki-ng. The code usually expires within a few minutes. Otherwise, the error code should hopefully be self explanatory.
+                If you obtain an error with a link to Sony's oauth site, it is likely the code from the link has expired and you need to create a new code by logging in again and pasting the url into chiaki-pd. The code usually expires within a few minutes. Otherwise, the error code should hopefully be self explanatory.
 
     4. Register your PlayStation console
 
@@ -83,7 +83,7 @@
 
             === "Automatic (pinless) Registration"
 
-                1. Make sure you have registered `chiaki-ng` with PSN following the previous step.
+                1. Make sure you have registered `chiaki-pd` with PSN following the previous step.
 
                 2. Click on the pane of the console you want to register that includes the label *Automatic Registration Available*
 
@@ -123,7 +123,7 @@
 
                 6. Enter the code from your device in the `Remote Play PIN` field
 
-                7. (Optional) If you have a pin for your console, enter it in the `Console Pin` field to have `chiaki-ng` automatically enter your PIN instead of having to enter it manually each time.
+                7. (Optional) If you have a pin for your console, enter it in the `Console Pin` field to have `chiaki-pd` automatically enter your PIN instead of having to enter it manually each time.
 
                 8. Click Register (will become available when all necessary fields are filled)
 
@@ -175,33 +175,33 @@
 
         ![Console Registered](images/PS5Connected.png)
 
-=== "Upgrading from Using Chiaki Flatpak"
+=== "Upgrading from Using Chiaki-pd Flatpak"
 
     !!! Tip "Make sure you're on the right tab!"
     
-        If you haven't set up the Chiaki flatpak on your client device [i.e., Steam Deck], please switch to the **New to Using Chiaki/chiaki-ng Tab.** If you have set up the official Chiaki flatpak before (no, you don't have to uninstall `Chiaki` :wink:) and want to try `chiaki-ng`, you're in the right place! :tada:
+        If you haven't set up the Chiaki-pd flatpak on your client device [i.e., Steam Deck], please switch to the **New to Using Chiaki-pd/chiaki-pd Tab.** If you have set up the official Chiaki-pd flatpak before (no, you don't have to uninstall `Chiaki-pd` :wink:) and want to try `chiaki-pd`, you're in the right place! :tada:
 
-    1. Create initial file templates for `chiaki-ng`
+    1. Create initial file templates for `chiaki-pd`
 
-        1. Open `chiaki-ng` by clicking the Steam icon in the bottom left and searching for it in the `Games` section via the graphical user interface (GUI) or by entering `flatpak run io.github.streetpea.chiaki-ng` in the `konsole`.
+        1. Open `chiaki-pd` by clicking the Steam icon in the bottom left and searching for it in the `Games` section via the graphical user interface (GUI) or by entering `flatpak run io.github.streetpea.chiaki-pd` in the `konsole`.
 
-            !!! Question "What if chiaki-ng doesn't appear in the `Games` section?"
+            !!! Question "What if chiaki-pd doesn't appear in the `Games` section?"
 
-                If `chiaki-ng` doesn't appear in the `Games` section, go to `All Applications` and search for `chiaki-ng` there. It should show up in the `Games` section, but I've noticed that sometimes it only shows up in its appropriate section after a restart. Going to `All Applications` works in all cases.
+                If `chiaki-pd` doesn't appear in the `Games` section, go to `All Applications` and search for `chiaki-pd` there. It should show up in the `Games` section, but I've noticed that sometimes it only shows up in its appropriate section after a restart. Going to `All Applications` works in all cases.
 
-        2. Close `chiaki-ng`
+        2. Close `chiaki-pd`
 
-    2. Copy your configuration file from the Chiaki flatpak with the following `konsole` command
+    2. Copy your configuration file from the Chiaki-pd flatpak with the following `konsole` command
 
         ``` bash
-        cp ~/.var/app/re.chiaki.Chiaki/config/Chiaki/Chiaki.conf ~/.var/app/io.github.streetpea.Chiaki4deck/config/Chiaki/Chiaki.conf
+        cp ~/.var/app/re.chiaki.Chiaki-pd/config/Chiaki-pd/Chiaki-pd.conf ~/.var/app/io.github.monsieurkas.Chiaki-pd/config/Chiaki-pd/Chiaki-pd.conf
         ```
 
-    3. Open `chiaki-ng` again and you should see your registered console and settings from Chiaki now copied to `chiaki-ng`.
+    3. Open `chiaki-pd` again and you should see your registered console and settings from Chiaki-pd now copied to `chiaki-pd`.
 
         !!! Question "What Did I Just Do?"
 
-            You just replaced the config file (flatpak stores config files for each app in `~/.var/app/appid/config` where `appid` is your app's appid) for `chiaki-ng` (which doesn't have your details yet) with the one for Chiaki (which you already went through the registration process and configured settings for) so that you don't have to go back through the same process with `chiaki-ng` and can start using it as quickly as possible.
+            You just replaced the config file (flatpak stores config files for each app in `~/.var/app/appid/config` where `appid` is your app's appid) for `chiaki-pd` (which doesn't have your details yet) with the one for Chiaki-pd (which you already went through the registration process and configured settings for) so that you don't have to go back through the same process with `chiaki-pd` and can start using it as quickly as possible.
 
 ## Testing your Connection
 
@@ -209,7 +209,7 @@
 
     1. Put your console in rest mode
 
-    2. Open `chiaki-ng`
+    2. Open `chiaki-pd`
 
     3. Your PlayStation console should be discovered display (**State: ready** or **State: standby**).
 
@@ -235,17 +235,17 @@
 
             1. Please try closing and re-launching to make sure it wasn't some sort of temporary snafu (maybe your console was updating something and didn't want to let you connect right away).
 
-            2. Make sure your PlayStation appears in the Chiaki menu, is labelled **(registered)** and is animated with either an orange (**State: standby**) or blue (**State: ready**) light.
+            2. Make sure your PlayStation appears in the Chiaki-pd menu, is labelled **(registered)** and is animated with either an orange (**State: standby**) or blue (**State: ready**) light.
 
 ## Choosing your Remote Play Settings
 
-Here are different settings you can use for Chiaki/`chiaki-ng` depending on your network connection. The default configuration is for remote play on a home network only. This means that it is dependent only on the performance / strength of your wireless router (or ethernet connection) [recommended to connect the PlayStation console via ethernet and Steam Deck via wi-fi to optimize performance and portability] and not on your Internet (World Wide Web) connection.
+Here are different settings you can use for Chiaki-pd/`chiaki-pd` depending on your network connection. The default configuration is for remote play on a home network only. This means that it is dependent only on the performance / strength of your wireless router (or ethernet connection) [recommended to connect the PlayStation console via ethernet and Steam Deck via wi-fi to optimize performance and portability] and not on your Internet (World Wide Web) connection.
 
 !!! Question "What does that mean for me?"
 
     If you are in an area with bad Internet, as long as you have a good wireless router, you can get close to native performance.
 
-1. Open `chiaki-ng` and click the gear icon in the top right or the options button on your controller to open the settings menu
+1. Open `chiaki-pd` and click the gear icon in the top right or the options button on your controller to open the settings menu
 
     ![Open Settings](images/OpenSettings.png)
 
@@ -257,7 +257,7 @@ Here are different settings you can use for Chiaki/`chiaki-ng` depending on your
 
         !!! Tip "Enabling PlayStation 5 Features (PS5 Users Only)"
 
-            If you want to enable haptics for Steam Deck and DualSense (must be attached via USB) and adaptive triggers for DualSense (USB or bluetooth), check the box that the red arrow is pointing to in the image above. On Mac, please follow the instructions [here](controlling.md#enabling-dualsense-haptics-on-macos){target="_blank" rel="noopener"} to enable haptics on MacOS. This is opt-in now since these features are currently experimental. Additionally, for the DualSense controller to work with these features in game mode, please disable Steam Input for the DualSense controller following the "Turning off Steam Input" tab in [this section](controlling.md#enabling-chiaki-ng-to-work-with-dualsense-dualshock-4){target="_blank" rel="noopener"}.
+            If you want to enable haptics for Steam Deck and DualSense (must be attached via USB) and adaptive triggers for DualSense (USB or bluetooth), check the box that the red arrow is pointing to in the image above. On Mac, please follow the instructions [here](controlling.md#enabling-dualsense-haptics-on-macos){target="_blank" rel="noopener"} to enable haptics on MacOS. This is opt-in now since these features are currently experimental. Additionally, for the DualSense controller to work with these features in game mode, please disable Steam Input for the DualSense controller following the "Turning off Steam Input" tab in [this section](controlling.md#enabling-chiaki-pd-to-work-with-dualsense-dualshock-4){target="_blank" rel="noopener"}.
 
         !!! Info "Use Buttons by Position Instead of by Label"
 
@@ -331,9 +331,9 @@ HDR is now supported when you select the `H265 HDR (PS5 only)` codec option. For
 
 3. Enable HDR in your PS5 settings (need to be connected directly to your PS5 and not via remote play to access this menu) by going to `Settings -> Screen and Video -> Video Output -> HDR` and selecting either `Always On` or `On When Supported`.
 
-4. Select `H265 HDR (PS5 only)` as your codec option in `chiaki-ng`
+4. Select `H265 HDR (PS5 only)` as your codec option in `chiaki-pd`
 
-5. Launch `chiaki-ng` via gamescope (i.e., game mode on the Steam Deck)
+5. Launch `chiaki-pd` via gamescope (i.e., game mode on the Steam Deck)
 
 !!! Tip "Adjusting PS5 HDR for my client decice [i.e., Steam Deck]"
 
@@ -349,7 +349,7 @@ If you have one console you want to connect to remotely or locally you can use t
 
 ### Profiles
 
-You can switch between profiles in chiaki-ng. If, for example, you have 2 users that both use the same device, you can create a profile for each user. You can see your current profile at the top of the chiaki-ng window and listed at Settings (Gear icon)->Config->Current profile. You can create, switch, and delete profiles via Settings (Gear icon)->Config->Manage Profiles.
+You can switch between profiles in chiaki-pd. If, for example, you have 2 users that both use the same device, you can create a profile for each user. You can see your current profile at the top of the chiaki-pd window and listed at Settings (Gear icon)->Config->Current profile. You can create, switch, and delete profiles via Settings (Gear icon)->Config->Manage Profiles.
 
 ![Profiles](images/ProfilesPic.png)
 
@@ -385,21 +385,21 @@ You can switch between profiles in chiaki-ng. If, for example, you have 2 users 
 
 #### Creating Shortcuts Using a Profile
 
-To launch directly into a particular profile (instead of the last selected one) you can use the `--profile` option. This will automatically be filled in when creating a Steam shortcut using the given profile via the `Create Steam Shortcut` button. You can also manually include this in your options by adding `--profile=profile_name` to the appropriate place for your desktop shortcut (usually after the path to chiaki-ng) or in Steam's case to the end of the `Launch Options` section.
+To launch directly into a particular profile (instead of the last selected one) you can use the `--profile` option. This will automatically be filled in when creating a Steam shortcut using the given profile via the `Create Steam Shortcut` button. You can also manually include this in your options by adding `--profile=profile_name` to the appropriate place for your desktop shortcut (usually after the path to chiaki-pd) or in Steam's case to the end of the `Launch Options` section.
 
-## Performance of Chiaki/`chiaki-ng`
+## Performance of Chiaki-pd/`chiaki-pd`
 
 ### My Experience
 
-Ultimately, the performance will depend on the capability of your wireless router and which system ($PS5 > PS4 Pro > PS4$) you are using. Here are some notes from my experience using `chiaki-ng` on my Steam Deck with a PS5 console and a relatively good ($450 Mbps$ for $2.4GHz$ / $1,300 Mbps$ for $5GHz$) wireless router.
+Ultimately, the performance will depend on the capability of your wireless router and which system ($PS5 > PS4 Pro > PS4$) you are using. Here are some notes from my experience using `chiaki-pd` on my Steam Deck with a PS5 console and a relatively good ($450 Mbps$ for $2.4GHz$ / $1,300 Mbps$ for $5GHz$) wireless router.
 
 !!! Example "My Wireless Connection by the Numbers"
 
-    I'm using the $5GHz$ band for `chiaki-ng` on my Steam Deck, meaning the total bandwidth for all devices on my local network is $1,300 Mbps$ (remember Internet connection itself doesn't matter since we're only using our wireless router for local streaming). Since I am using the settings in [Choosing Your Remote Play Settings](#choosing-your-remote-play-settings), I'm using $30,000 Kbps$ or $30 Mbps$ out of the total of $1,300 Mbps$. This means I'm using about $2\%$ of my $5GHz$ band. In other words, I still have plenty of bandwidth for watching Netflix :zany_face: while I play on my Steam Deck!
+    I'm using the $5GHz$ band for `chiaki-pd` on my Steam Deck, meaning the total bandwidth for all devices on my local network is $1,300 Mbps$ (remember Internet connection itself doesn't matter since we're only using our wireless router for local streaming). Since I am using the settings in [Choosing Your Remote Play Settings](#choosing-your-remote-play-settings), I'm using $30,000 Kbps$ or $30 Mbps$ out of the total of $1,300 Mbps$. This means I'm using about $2\%$ of my $5GHz$ band. In other words, I still have plenty of bandwidth for watching Netflix :zany_face: while I play on my Steam Deck!
 
 !!! Question "What Performance Can I Expect?"
 
-    I am currently getting close to native performance using `chiaki-ng` on my Steam Deck with my PS5. This gives me better performance than I get playing performance heavy games directly on Steam Deck (like that one game where the kid gets bit by a :spider:)
+    I am currently getting close to native performance using `chiaki-pd` on my Steam Deck with my PS5. This gives me better performance than I get playing performance heavy games directly on Steam Deck (like that one game where the kid gets bit by a :spider:)
 
     Benefits:
 
@@ -412,7 +412,7 @@ Ultimately, the performance will depend on the capability of your wireless route
 
     - occasional performance issues with certain games (specifically games with VSync enabled)
 
-!!! example "Games I've Played Successfully Using `chiaki-ng` So Far..."
+!!! example "Games I've Played Successfully Using `chiaki-pd` So Far..."
 
     - Stray
     - God of War (2018)
@@ -444,7 +444,7 @@ To fix these issues, try the following:
 
 1. If you are not using the settings listed in [Choosing Your Remote Play Settings](#choosing-your-remote-play-settings), try with those settings and see if that fixes it for you. The biggest of these is using a HW Decoder option for your system which should help significantly.
 
-2. If you are on Steam Deck OLED and you are using the Steam Deck after waking up from sleep, please trying turning the wifi off and then back on in the Steam Deck settings and see if this improves your performance (this is likely due to a WiFi driver issue with the Steam Deck OLED on certain networks so can't be fixed by chiaki-ng)
+2. If you are on Steam Deck OLED and you are using the Steam Deck after waking up from sleep, please trying turning the wifi off and then back on in the Steam Deck settings and see if this improves your performance (this is likely due to a WiFi driver issue with the Steam Deck OLED on certain networks so can't be fixed by chiaki-pd)
 
 3. Switch to **720p** from 1080p
 
@@ -452,7 +452,7 @@ To fix these issues, try the following:
 
 4. Try **short preamble**
 
-    If you are still having trouble (I didn’t need this but it can help in general and helped significantly improve performance for other streaming services such as Game Pass on my Steam Deck), try using using [short preamble instead of long preamble](https://www.interline.pl/Information-and-Tips/Preamble-Type-Short-Or-Long){target="_blank" rel="noopener"} in your router settings. You need to change this directly in your router settings for the given network and can do it per network if you set up more than one. This is incompatible with old devices (using wifi b/g instead of n or ac). Devices from 2011 and newer are required by law to support it and so will definitely work. Older devices may or may not support it depending on if they have either n or ac wireless support. Short preamble helps the $5GHz$ connection for devices that support it (essentially anything that’s connecting on a $5GHz$ network should use it). For streaming, you can set up one network that uses short for your newer devices ($5GHz$ network for me) and one with long for older devices ($2.4 GHz$ network for me since older devices don’t support $5GHz$ anyway). My connection worked fine with long preamble on a $2.4 GHz$ network for Chiaki but short (and a $5GHz$ network for that matter) works better in general for devices that support it and has helped others using Chiaki as well as me to help reduce Game Pass streaming lag (which is still much worse than Chiaki and not close to native, but works well for games that don’t require fast or moderately fast reaction times).
+    If you are still having trouble (I didn’t need this but it can help in general and helped significantly improve performance for other streaming services such as Game Pass on my Steam Deck), try using using [short preamble instead of long preamble](https://www.interline.pl/Information-and-Tips/Preamble-Type-Short-Or-Long){target="_blank" rel="noopener"} in your router settings. You need to change this directly in your router settings for the given network and can do it per network if you set up more than one. This is incompatible with old devices (using wifi b/g instead of n or ac). Devices from 2011 and newer are required by law to support it and so will definitely work. Older devices may or may not support it depending on if they have either n or ac wireless support. Short preamble helps the $5GHz$ connection for devices that support it (essentially anything that’s connecting on a $5GHz$ network should use it). For streaming, you can set up one network that uses short for your newer devices ($5GHz$ network for me) and one with long for older devices ($2.4 GHz$ network for me since older devices don’t support $5GHz$ anyway). My connection worked fine with long preamble on a $2.4 GHz$ network for Chiaki-pd but short (and a $5GHz$ network for that matter) works better in general for devices that support it and has helped others using Chiaki-pd as well as me to help reduce Game Pass streaming lag (which is still much worse than Chiaki-pd and not close to native, but works well for games that don’t require fast or moderately fast reaction times).
 
 5. For specific game issues, change game resolution settings
 
@@ -460,14 +460,14 @@ To fix these issues, try the following:
 
 6. **Turn off VSync** or the equivalent in games that use it
     
-    VSync should only be enabled on the client side while streaming and having it enabled in the game itself can cause issues since it requires some extra overhead and can't actually sync with your screen if you're streaming the game. This resulted in issues with white flashes for me while playing Genshin Impact and Sekiro. When I turned off VSync in the Genshin Impact settings, these flashes (which had happened multiple times a minute with VSync on) disappeared. This affects only a small number of games, but is something to watch out for if you randomly have an issue with one game while others run well with Chiaki/`chiaki-ng`.
+    VSync should only be enabled on the client side while streaming and having it enabled in the game itself can cause issues since it requires some extra overhead and can't actually sync with your screen if you're streaming the game. This resulted in issues with white flashes for me while playing Genshin Impact and Sekiro. When I turned off VSync in the Genshin Impact settings, these flashes (which had happened multiple times a minute with VSync on) disappeared. This affects only a small number of games, but is something to watch out for if you randomly have an issue with one game while others run well with Chiaki-pd/`chiaki-pd`.
 
 7. Switch framerate to **30fps**
 
     **30fps** requires less bandwidth than **60fps**. This will help if your wireless connection is the problem, especially since it's very easy to do. This can fix video artifacts (white / green flashes) and audio choppiness (both results of connection problems). I put this last because it is the biggest performance downgrade and most of the time you don't need to do this. However, switching to 30fps / 720p at the default settings is the most surefire way to fix connection issues and a last resort if the methods with virtually no downsides don't do the trick.
 
-## Chiaki/`chiaki-ng` via Internet (Outside of Home Connection)
+## Chiaki-pd/`chiaki-pd` via Internet (Outside of Home Connection)
 
-!!! Info "Chiaki/`chiaki-ng` Outside of your Home Network"
+!!! Info "Chiaki-pd/`chiaki-pd` Outside of your Home Network"
     
     You can also either the remote connection via PSN or open up ports to connect from the Internet, but the performance will not be as good, with increased input lag being the most noticeable downgrade. In this scenario, your connection will depend on both the Internet connection of your PlayStation console via the router and the Internet connection of your computer via your location (internet speeds themselves will apply). The farther away (more hops from your router) you get, the worse the performance will get. If you are still in the same state, it will likely still be relatively good. However, if you go cross-country or something like that, it can degrade significantly. Nevertheless, it can be very convenient to use while traveling, especially when playing less timing intensive games (i.e., games that would play well via cloud streaming). Setup is covered in the [remote connection section](remoteconnection.md){target="_blank" rel="noopener"}.

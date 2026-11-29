@@ -2,13 +2,13 @@
 
 ## Supported Versions
 
-Security fixes go into the latest release of chiaki-ng. Please update to it before reporting an issue.
+Security fixes go into the latest release of Chiaki-pd. Please update to it before reporting an issue.
 
 ## Reporting a Vulnerability
 
 Please don't report security issues in public issues, discussions or Discord.
 
-Report them privately through GitHub instead: open the [Security tab](https://github.com/chiaki-ng/chiaki-ng/security) and choose **Report a vulnerability**, or go straight to [a new advisory](https://github.com/chiaki-ng/chiaki-ng/security/advisories/new).
+Report them privately through GitHub instead: open the [Security tab](https://github.com/MonsieurKas/chiaki-pd/security) and choose **Report a vulnerability**, or go straight to [a new advisory](https://github.com/MonsieurKas/chiaki-pd/security/advisories/new).
 
 Include the affected version or commit, the steps or input that trigger the issue, and what you saw. A suggested fix is welcome.
 

@@ -9,19 +9,17 @@
 [![Renderer](https://img.shields.io/badge/Renderer-Vulkan%20%7C%20OpenGL-6366F1?style=for-the-badge)](https://github.com/MonsieurKas/chiaki-pd)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-10B981?style=for-the-badge)](LICENSES/)
 
-**Unofficial Windows x64 custom fork of [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) featuring an Obsidian / DualSense Spatial UI, GPU super-resolution upscaling, and a Windows low-latency streaming engine.**
+**Chiaki-pd is a Windows x64 PlayStation Remote Play client featuring an Obsidian / DualSense Spatial UI, GPU super-resolution upscaling, and a low-latency streaming engine.**
 
-[Download & Quick Start](#download--quick-start-windows-x64) · [What's New](#whats-new-in-chiaki-pd-vs-upstream-chiaki-ng) · [GPU Upscaling](#gpu-super-resolution-upscaling) · [Shortcuts](#playstation-hub-shortcuts) · [Branches](#branches)
+[Download & Quick Start](#download--quick-start-windows-x64) · [What's New](#whats-new-in-chiaki-pd) · [GPU Upscaling](#gpu-super-resolution-upscaling) · [Shortcuts](#playstation-hub-shortcuts) · [Branches](#branches)
 
 </div>
 
 ---
 
-## Overview & Upstream Credit
+## Overview
 
-**Chiaki-pd** is an unofficial Windows x64 fork of **[chiaki-ng](https://github.com/chiaki-ng/chiaki-ng)** (by Street Pea & contributors), originally forked from **[Chiaki](https://git.sr.ht/~thestr4ng3r/chiaki)** (by Florian Märkl).
-
-> **Upstream Credit:** Huge thanks to Street Pea & contributors for [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng) and Florian Märkl for the original [Chiaki](https://git.sr.ht/~thestr4ng3r/chiaki).
+**Chiaki-pd** is a Windows x64 PlayStation Remote Play client focused on a polished desktop experience, fast streaming, and modern upscaling options.
 
 ---
 
@@ -35,7 +33,7 @@
 
 ---
 
-## What's New in Chiaki-pd (vs. upstream `chiaki-ng`)
+## What's New in Chiaki-pd
 
 - **Obsidian / DualSense Spatial UI:**
   - Ground-up dark-glass Bento **PlayStation Hub** with a `78px` left dock rail and centered 2K/4K-balanced showcase layout.

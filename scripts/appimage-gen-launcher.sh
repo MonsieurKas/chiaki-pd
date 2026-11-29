@@ -5,8 +5,8 @@ set -Eeo pipefail
 
 # Allow users to override preset variables on command line via exports 
 #(i.e. export config_path=${HOME}/my_fav_path) before running script
-config_path=${config_path:-"${HOME}/.config/Chiaki"}
-config_file=${config_file:-"${config_path}/Chiaki.conf"}
+config_path=${config_path:-"${HOME}/.config/Chiaki-pd"}
+config_file=${config_file:-"${config_path}/Chiaki-pd.conf"}
 appimage_path=${appimage_path:-""}
 if ! [ -f "${config_file}" ]
 then
@@ -23,7 +23,7 @@ fi
 if ! [ -f "${appimage_path}" ]
 then
     echo "Appimage does not exist at: ${appimage_path}" >&2
-    echo -e "Please set appimage_path=myappimage where myappimage\nis the path to your appimage like ~/Documents/chiaki-ng.AppImage" >&2
+    echo -e "Please set appimage_path=myappimage where myappimage\nis the path to your appimage like ~/Documents/chiaki-pd.AppImage" >&2
     exit 2
 fi
 # create registration key and nickname array to handle case of multiple registered consoles
@@ -118,7 +118,7 @@ select_addr()
 
 append_discover_wakeup()
 {
-    cat <<-EOF >> "$config_path/Chiaki-launcher.sh"
+    cat <<-EOF >> "$config_path/Chiaki-pd-launcher.sh"
 	SECONDS=0
 	# Wait for console to be in sleep/rest mode or on (otherwise console isn't available)
 	ps_status="\$(${appimage_path} discover -h \${addr} 2>/dev/null)"
@@ -279,7 +279,7 @@ do
 done
 
 # Create script
-cat <<EOF > "$config_path/Chiaki-launcher.sh"
+cat <<EOF > "$config_path/Chiaki-pd-launcher.sh"
 #!/usr/bin/env bash
 
 connect_error_loc()
@@ -317,7 +317,7 @@ if [ -n "${away_addr}" ]
 then
 	if [ ${ps_console} -eq 5 ]
 	then
-		cat <<-EOF >> "$config_path/Chiaki-launcher.sh"
+		cat <<-EOF >> "$config_path/Chiaki-pd-launcher.sh"
 		if [ "\$(iwgetid -r)" == "${home_ssid}" ]
 		then
 		    addr="${home_addr}"
@@ -332,7 +332,7 @@ then
     # Discover doesn't work on remote network for PS4 so just sleep for a bit and hope for the best when connecting to PS4 remotely
 	# Worst case: it didn't wait long enough and you can simply re-run the script to connect
 	else
-		cat <<-EOF >> "$config_path/Chiaki-launcher.sh"
+		cat <<-EOF >> "$config_path/Chiaki-pd-launcher.sh"
 		if [ "\$(iwgetid -r)" == "${home_ssid}" ]
 		then
 		    addr="${home_addr}"
@@ -380,7 +380,7 @@ then
 		EOF
 	fi
 else
-	cat <<-EOF >> "$config_path/Chiaki-launcher.sh"
+	cat <<-EOF >> "$config_path/Chiaki-pd-launcher.sh"
 	addr="${home_addr}"
 	local=true
 
@@ -388,13 +388,13 @@ else
 	append_discover_wakeup
 fi
 
-cat <<EOF >> "$config_path/Chiaki-launcher.sh"
-# Begin playing PlayStation remote play via Chiaki on your Steam Deck :)
+cat <<EOF >> "$config_path/Chiaki-pd-launcher.sh"
+# Begin playing PlayStation remote play via Chiaki-pd on your Steam Deck :)
 "${appimage_path}" --passcode "${login_passcode}" --${mode} stream $(printf %q "${server_nickname}") \${addr}
 EOF
 
 # Make script executable
-chmod +x "$config_path/Chiaki-launcher.sh"
+chmod +x "$config_path/Chiaki-pd-launcher.sh"
 
 # Test script
 while true
@@ -404,10 +404,10 @@ do
     case "${response}" in 
         [yY] ) 
             echo -e "\nsounds good, launching script now..."
-            "$config_path/Chiaki-launcher.sh"
+            "$config_path/Chiaki-pd-launcher.sh"
             break;;
         [nN] ) 
-            echo -e "\nok, try it later with: \n$config_path/Chiaki-launcher.sh\n";
+            echo -e "\nok, try it later with: \n$config_path/Chiaki-pd-launcher.sh\n";
             break;;
         * ) 
             echo -e "\nInvalid response, please enter y or n\n";;

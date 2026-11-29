@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Chiaki-pd
+Comment=Chiaki-pd PlayStation Remote Play Client
+Exec=Chiaki-pd
+Icon=chiaki-pd
+Categories=Game;Network;RemoteAccess;

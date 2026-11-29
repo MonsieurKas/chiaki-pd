@@ -98,7 +98,7 @@ done
 ./linuxdeploy-${ARCH}.AppImage \
     --appdir="${appdir}" \
     -e "${appdir}/usr/bin/chiaki" \
-    -d "${appdir}/usr/share/applications/chiaking.desktop" \
+    -d "${appdir}/usr/share/applications/chiaki-pd.desktop" \
     "${NSS_MODULE_ARGS[@]}" \
     --plugin qt \
     --exclude-library='libva*' \
@@ -121,4 +121,4 @@ for nss_module in libsoftokn3.so libfreebl3.so libfreeblpriv3.so libnssckbi.so; 
         exit 1
     fi
 done
-mv chiaki-ng-${ARCH}.AppImage chiaki-ng.AppImage
+mv chiaki-pd-${ARCH}.AppImage chiaki-pd.AppImage

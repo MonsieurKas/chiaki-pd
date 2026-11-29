@@ -1,4 +1,4 @@
-name: Build chiaki-ng devel flatpak x64
+name: Build chiaki-pd devel flatpak x64
 
 on:
   workflow_dispatch:
@@ -9,14 +9,14 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    name: Build chiaki-ng devel flatpak_x64
+    name: Build chiaki-pd devel flatpak_x64
     
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
         with:
           submodules: 'recursive'
-          path: 'chiaki-ng'
+          path: 'chiaki-pd'
 
       - name: Install dependencies
         run: |
@@ -35,29 +35,29 @@ jobs:
           flatpak update --appstream --assumeyes
 
       - name: Build Flatpak package
-        working-directory: chiaki-ng
+        working-directory: chiaki-pd
         run: |
           # build the checked-out commit, not the manifest's branch
-          sed -i 's|^        branch: main$|        commit: ${{ github.sha }}|' scripts/flatpak/chiaki4deck-devel.yaml
-          grep -q '^        commit: ${{ github.sha }}$' scripts/flatpak/chiaki4deck-devel.yaml
-          flatpak-builder --repo=chiaki-ng-devel --force-clean build-dir scripts/flatpak/chiaki4deck-devel.yaml
+          sed -i 's|^        branch: main$|        commit: ${{ github.sha }}|' scripts/flatpak/chiaki-pd-devel.yaml
+          grep -q '^        commit: ${{ github.sha }}$' scripts/flatpak/chiaki-pd-devel.yaml
+          flatpak-builder --repo=chiaki-pd-devel --force-clean build-dir scripts/flatpak/chiaki-pd-devel.yaml
 
       - name: Bundle Flatpak app
-        working-directory: chiaki-ng
+        working-directory: chiaki-pd
         run: |
-          flatpak build-bundle chiaki-ng-devel chiaki-ng-devel-x64.flatpak io.github.streetpea.Chiaki4deck-devel --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
-          flatpak build-bundle chiaki-ng-devel --runtime chiaki-ng-devel-x64-debug.flatpak io.github.streetpea.Chiaki4deck_devel.Debug --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
-      - name: Upload chiaki-ng Artifact
+          flatpak build-bundle chiaki-pd-devel chiaki-pd-devel-x64.flatpak io.github.monsieurkas.Chiaki-pd-devel --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+          flatpak build-bundle chiaki-pd-devel --runtime chiaki-pd-devel-x64-debug.flatpak io.github.monsieurkas.Chiaki-pd_devel.Debug --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo
+      - name: Upload chiaki-pd Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: chiaki-ng-devel-x64.flatpak
-          path: chiaki-ng/chiaki-ng-devel-x64.flatpak
+          name: chiaki-pd-devel-x64.flatpak
+          path: chiaki-pd/chiaki-pd-devel-x64.flatpak
           if-no-files-found: error
           retention-days: 1
-      - name: Upload chiaki-ng Artifact
+      - name: Upload chiaki-pd Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: chiaki-ng-devel-x64-debug.flatpak
-          path: chiaki-ng/chiaki-ng-devel-x64-debug.flatpak
+          name: chiaki-pd-devel-x64-debug.flatpak
+          path: chiaki-pd/chiaki-pd-devel-x64-debug.flatpak
           if-no-files-found: error
           retention-days: 1

@@ -91,8 +91,8 @@ cd ..
 
 echo "-- Deploy"
 
-mkdir Chiaki && cp build/gui/chiaki.exe Chiaki
-mkdir Chiaki-PDB && cp build/gui/chiaki.pdb Chiaki-PDB
+mkdir Chiaki-pd && cp build/gui/chiaki.exe Chiaki-pd
+mkdir Chiaki-pd-PDB && cp build/gui/chiaki.pdb Chiaki-pd-PDB
 
-"$QT_PATH/bin/windeployqt.exe" Chiaki/chiaki.exe
-cp -v $COPY_DLLS Chiaki
+"$QT_PATH/bin/windeployqt.exe" Chiaki-pd/chiaki.exe
+cp -v $COPY_DLLS Chiaki-pd

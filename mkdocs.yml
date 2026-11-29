@@ -1,6 +1,6 @@
-site_name: chiaki-ng
-repo_url: https://github.com/chiaki-ng/chiaki-ng
-site_url: https://chiaki-ng.github.io/chiaki-ng/
+site_name: chiaki-pd
+repo_url: https://github.com/MonsieurKas/chiaki-pd
+site_url: https://monsieurkas.github.io/chiaki-pd/
 edit_uri: edit/main/docs
 nav:
   - Home: index.md
@@ -20,11 +20,11 @@ nav:
   - DIY:
     - Building the Flatpak Yourself: diy/buildit.md
     - Locally Building Documentation: diy/builddocs.md
-    - Developing chiaki-ng on Steam Deck: diy/steamdeckdev.md
+    - Developing Chiaki-pd on Steam Deck: diy/steamdeckdev.md
 
 theme:
-  favicon: images/chiaking.svg
-  logo: images/chiaking-logo-white.svg
+  favicon: images/chiaki-pd.svg
+  logo: images/chiaki-pd-logo-white.svg
   features:
     - header.autohide
     - navigation.sections
@@ -69,7 +69,7 @@ copyright: >
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/chiaki-ng/chiaki-ng
+      link: https://github.com/MonsieurKas/chiaki-pd
     - icon: fontawesome/brands/reddit
       link: https://www.reddit.com/u/Street_Pea_6693/?utm_source=share&utm_medium=ios_app&utm_name=iossmf
     - icon: fontawesome/brands/discord
@@ -90,7 +90,7 @@ extra:
           data: 0
           note: >- 
             Thanks for your feedback! Help me improve this page by
-            using my <a href="https://github.com/chiaki-ng/chiaki-ng/issues/new/?title=[Feedback]+{title}+-+{url}" target="_blank" rel="noopener">feedback form</a>.
+            using my <a href="https://github.com/MonsieurKas/chiaki-pd/issues/new/?title=[Feedback]+{title}+-+{url}" target="_blank" rel="noopener">feedback form</a>.
 
   consent:
     title: Cookie consent

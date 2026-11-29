@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Controls.Material
 
-import org.streetpea.chiaking
+import org.chiaki.pd
 
 import "controls" as C
 
@@ -242,7 +242,7 @@ DialogView {
                         web = Qt.createQmlObject("
                         import QtWebEngine
                         import QtQuick.Controls
-                        import org.streetpea.chiaking
+                        import org.chiaki.pd
                         WebEngineView {
                             profile {
                                 offTheRecord: false
