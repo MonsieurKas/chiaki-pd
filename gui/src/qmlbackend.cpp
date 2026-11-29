@@ -40,6 +40,7 @@
 #include <QDesktopServices>
 #include <QtConcurrent>
 #include <QTimer>
+#include <algorithm>
 
 extern "C" {
 #include <chiaki/time.h>
@@ -340,10 +341,14 @@ QmlBackend::QmlBackend(Settings *settings, QmlMainWindow *window)
     connect(settings_qml, &QmlSettings::streamMenuShortcut2Changed, this, &QmlBackend::updateStreamShortcut);
     connect(settings_qml, &QmlSettings::streamMenuShortcut3Changed, this, &QmlBackend::updateStreamShortcut);
     connect(settings_qml, &QmlSettings::streamMenuShortcut4Changed, this, &QmlBackend::updateStreamShortcut);
-    connect(settings, &Settings::RegisteredHostsUpdated, this, &QmlBackend::hostsChanged);
+    connect(settings, &Settings::RegisteredHostsUpdated, this, &QmlBackend::onRegisteredHostsUpdated);
     connect(settings, &Settings::HiddenHostsUpdated, this, &QmlBackend::hiddenHostsChanged);
     connect(settings, &Settings::ManualHostsUpdated, this, &QmlBackend::hostsChanged);
     connect(settings, &Settings::CurrentProfileChanged, this, &QmlBackend::profileChanged);
+    connect(settings_qml, &QmlSettings::psnAuthTokenChanged, this, &QmlBackend::onPsnCredentialsChanged);
+    connect(settings_qml, &QmlSettings::psnRefreshTokenChanged, this, &QmlBackend::onPsnCredentialsChanged);
+    connect(settings_qml, &QmlSettings::psnAuthTokenExpiryChanged, this, &QmlBackend::onPsnCredentialsChanged);
+    connect(settings_qml, &QmlSettings::psnAccountIdChanged, this, &QmlBackend::onPsnCredentialsChanged);
     connect(&discovery_manager, &DiscoveryManager::HostsUpdated, this, &QmlBackend::updateDiscoveryHosts);
     discovery_manager.SetSettings(settings);
     setDiscoveryEnabled(true);
@@ -700,7 +705,7 @@ void QmlBackend::profileChanged()
     settings = settings_copy;
     emit hostsChanged();
     updateControllerMappings();
-    connect(settings, &Settings::RegisteredHostsUpdated, this, &QmlBackend::hostsChanged);
+    connect(settings, &Settings::RegisteredHostsUpdated, this, &QmlBackend::onRegisteredHostsUpdated);
     connect(settings, &Settings::HiddenHostsUpdated, this, &QmlBackend::hiddenHostsChanged);
     connect(settings, &Settings::ManualHostsUpdated, this, &QmlBackend::hostsChanged);
     connect(settings, &Settings::CurrentProfileChanged, this, &QmlBackend::profileChanged);
@@ -850,7 +855,7 @@ QVariantList QmlBackend::hosts() const
         if(registered && hidden)
         {
             settings->RemoveHiddenHost(host_mac);
-            bool hidden = false;
+            hidden = false;
         }
         // Update hidden host nickname if it's changed
         if(hidden)
@@ -906,6 +911,7 @@ QVariantList QmlBackend::hosts() const
         m["duid"] = "";
         m["address"] = host.GetHost();
         m["state"] = "unknown";
+        m["ps5"] = true;
         m["registered"] = false;
         m["display"] = discovered_manual_hosts.contains(host) ? false : true;
         if (host.GetRegistered() && settings->GetRegisteredHostRegistered(host.GetMAC())) {
@@ -1407,11 +1413,189 @@ bool QmlBackend::closeRequested()
 
 void QmlBackend::deleteHost(int index)
 {
+    removeHost(index, false, false);
+}
+
+void QmlBackend::removeHost(int index, bool removeRegistration, bool hideDiscovered)
+{
     auto server = displayServerAt(index);
-    auto id = server.manual_host.GetID();
-    if (!server.valid || (id < 0))
+    if (!server.valid)
         return;
-    settings->RemoveManualHost(id);
+
+    if (server.discovered) {
+        if (server.manual_host.GetID() >= 0)
+            settings->RemoveManualHost(server.manual_host.GetID());
+        HostMAC mac = server.discovery_host.GetHostMAC();
+        if (removeRegistration && server.registered)
+            settings->RemoveRegisteredHost(mac);
+        if (hideDiscovered)
+            settings->AddHiddenHost(HiddenHost(mac, server.discovery_host.host_name));
+    } else if (!server.duid.isEmpty()) {
+        if (removeRegistration && server.registered_host.GetServerMAC().GetValue() != 0)
+            settings->RemoveRegisteredHost(server.registered_host.GetServerMAC());
+        psn_hosts.remove(server.duid);
+    } else {
+        if (server.manual_host.GetID() >= 0)
+            settings->RemoveManualHost(server.manual_host.GetID());
+        if (removeRegistration && server.registered)
+            settings->RemoveRegisteredHost(server.registered_host.GetServerMAC());
+    }
+    emit hostsChanged();
+}
+
+void QmlBackend::rescanLan()
+{
+    if (discoveryEnabled()) {
+        setDiscoveryEnabled(false);
+        setDiscoveryEnabled(true);
+    } else {
+        setDiscoveryEnabled(true);
+    }
+    if (psnSignedIn())
+        refreshPsnToken();
+}
+
+void QmlBackend::autoRegisterConsole(const QString &duid, bool ps5, const QString &name)
+{
+    if (duid.isEmpty())
+        return;
+    regist_dialog_server = {};
+    regist_dialog_server.valid = true;
+    regist_dialog_server.discovered = false;
+    regist_dialog_server.duid = duid;
+    regist_dialog_server.discovery_host.ps5 = ps5;
+    regist_dialog_server.discovery_host.host_name = name;
+    regist_dialog_server.discovery_host.target = ps5 ? CHIAKI_TARGET_PS5_1 : CHIAKI_TARGET_PS4_10;
+    autoRegister();
+}
+
+bool QmlBackend::psnSignedIn() const
+{
+    return !settings->GetPsnAuthToken().isEmpty()
+        && !settings->GetPsnRefreshToken().isEmpty()
+        && !settings->GetPsnAuthTokenExpiry().isEmpty()
+        && !settings->GetPsnAccountId().isEmpty();
+}
+
+void QmlBackend::onRegisteredHostsUpdated()
+{
+    for (auto it = psn_hosts.begin(); it != psn_hosts.end();) {
+        const bool keep = it.value().IsPS5()
+            ? settings->GetNicknameRegisteredHostRegistered(it.value().GetName())
+            : (settings->GetPS4RegisteredHostsRegistered() > 0);
+        if (!keep)
+            it = psn_hosts.erase(it);
+        else
+            ++it;
+    }
+    emit hostsChanged();
+}
+
+void QmlBackend::onPsnCredentialsChanged()
+{
+    if (!psnSignedIn()) {
+        psn_hosts.clear();
+        psn_nickname_hosts.clear();
+        emit hostsChanged();
+    }
+    emit psnTokenChanged();
+}
+
+QVariantList QmlBackend::discoveredLanHosts() const
+{
+    QList<QVariantMap> entries;
+    const auto lanHosts = discovery_manager.GetHosts();
+    entries.reserve(lanHosts.size());
+    for (const auto &host : lanHosts) {
+        HostMAC host_mac = host.GetHostMAC();
+        bool registered = settings->GetRegisteredHostRegistered(host_mac);
+        bool hidden = settings->GetHiddenHostHidden(host_mac);
+        QString duid;
+        if (psn_nickname_hosts.contains(host.host_name))
+            duid = psn_nickname_hosts.value(host.host_name).GetDuid();
+        else if (!host.ps5 && psn_nickname_hosts.contains(QStringLiteral("Main PS4 Console")))
+            duid = psn_nickname_hosts.value(QStringLiteral("Main PS4 Console")).GetDuid();
+
+        QVariantMap m;
+        m["name"] = host.host_name;
+        m["address"] = host.host_addr;
+        m["mac"] = host_mac.ToString();
+        m["ps5"] = host.ps5;
+        m["target"] = static_cast<int>(host.ps5 ? CHIAKI_TARGET_PS5_1 : (host.target ? host.target : CHIAKI_TARGET_PS4_10));
+        m["state"] = chiaki_discovery_host_state_string(host.state);
+        m["registered"] = registered;
+        m["hidden"] = hidden;
+        m["duid"] = duid;
+        entries.append(m);
+    }
+    std::sort(entries.begin(), entries.end(), [](const QVariantMap &a, const QVariantMap &b) {
+        auto rank = [](const QVariantMap &item) {
+            if (!item.value("registered").toBool())
+                return item.value("ps5").toBool() ? 0 : 1;
+            return 2;
+        };
+        const int ra = rank(a);
+        const int rb = rank(b);
+        if (ra != rb)
+            return ra < rb;
+        return a.value("name").toString().compare(b.value("name").toString(), Qt::CaseInsensitive) < 0;
+    });
+
+    QVariantList out;
+    out.reserve(entries.size());
+    for (const auto &m : entries)
+        out.append(m);
+    return out;
+}
+
+QVariantList QmlBackend::psnAvailableHosts() const
+{
+    const auto lanHosts = discovery_manager.GetHosts();
+    QList<QVariantMap> entries;
+    for (auto it = psn_nickname_hosts.cbegin(); it != psn_nickname_hosts.cend(); ++it) {
+        const PsnHost &psn_host = it.value();
+        bool discoveredOnLan = false;
+        QString lanAddr;
+        QString lanMac;
+        for (const auto &dhost : lanHosts) {
+            if (dhost.host_name == psn_host.GetName()
+                || (!psn_host.IsPS5() && !dhost.ps5)) {
+                discoveredOnLan = true;
+                lanAddr = dhost.host_addr;
+                lanMac = dhost.GetHostMAC().ToString();
+                break;
+            }
+        }
+        const bool registered = psn_host.IsPS5()
+            ? settings->GetNicknameRegisteredHostRegistered(psn_host.GetName())
+            : (settings->GetPS4RegisteredHostsRegistered() > 0);
+
+        if (!psn_host.IsPS5() && !discoveredOnLan && !registered)
+            continue;
+
+        QVariantMap m;
+        m["name"] = psn_host.GetName();
+        m["duid"] = psn_host.GetDuid();
+        m["ps5"] = psn_host.IsPS5();
+        m["registered"] = registered;
+        m["discoveredOnLan"] = discoveredOnLan;
+        m["address"] = lanAddr;
+        m["mac"] = lanMac;
+        entries.append(m);
+    }
+    std::sort(entries.begin(), entries.end(), [](const QVariantMap &a, const QVariantMap &b) {
+        if (a.value("ps5").toBool() != b.value("ps5").toBool())
+            return a.value("ps5").toBool();
+        if (a.value("registered").toBool() != b.value("registered").toBool())
+            return !a.value("registered").toBool();
+        return a.value("name").toString().compare(b.value("name").toString(), Qt::CaseInsensitive) < 0;
+    });
+
+    QVariantList out;
+    out.reserve(entries.size());
+    for (const auto &m : entries)
+        out.append(m);
+    return out;
 }
 
 void QmlBackend::wakeUpHost(int index, QString nickname)
@@ -1477,13 +1661,12 @@ void QmlBackend::hideHost(const QString &mac_string, const QString &host_nicknam
 void QmlBackend::unhideHost(const QString &mac_string)
 {
     QByteArray mac_array = QByteArray::fromHex(mac_string.toUtf8());
-    const char *mac_ptr = mac_array.constData();
-    if (strlen(mac_ptr) != 6)
+    if (mac_array.size() != 6)
     {
         qCCritical(chiakiGui) << " Aborting hidden host creation because mac string couldn't be converted to a valid host mac!";
         return;
     }
-    HostMAC mac((const uint8_t *)mac_ptr);
+    HostMAC mac((const uint8_t *)mac_array.constData());
     settings->RemoveHiddenHost(mac);
     emit hostsChanged();
 }
@@ -1508,7 +1691,17 @@ bool QmlBackend::registerHost(const QString &host, const QString &psn_id, const 
     info.host = hostb.constData();
     info.target = static_cast<ChiakiTarget>(target);
     info.broadcast = broadcast;
-    info.pin = (uint32_t)pin.toULong();
+    QString clean_pin;
+    clean_pin.reserve(pin.size());
+    for (const QChar &c : pin) {
+        if (c.isDigit())
+            clean_pin.append(c);
+    }
+    if (clean_pin.size() != 8) {
+        emit error(tr("Invalid Remote Play PIN"), tr("The Remote Play PIN must be exactly 8 digits."));
+        return false;
+    }
+    info.pin = (uint32_t)clean_pin.toULong();
     info.console_pin = (uint32_t)cpin.toULong();
     info.holepunch_info = nullptr;
     info.rudp = nullptr;
@@ -1543,15 +1736,29 @@ bool QmlBackend::registerHost(const QString &host, const QString &psn_id, const 
         if (cb.isCallable())
             cb.call({QString(), true, true});
 
+        settings->RemoveHiddenHost(rhost.GetServerMAC());
         settings->AddRegisteredHost(rhost);
-        if(regist_dialog_server.discovered == false)
-        {
+
+        bool discovered_on_lan = false;
+        const HostMAC rmac = rhost.GetServerMAC();
+        for (const auto &dhost : discovery_manager.GetHosts()) {
+            if (dhost.GetHostMAC() == rmac) {
+                discovered_on_lan = true;
+                break;
+            }
+        }
+
+        if (regist_dialog_server.valid && !regist_dialog_server.discovered && regist_dialog_server.manual_host.GetID() >= 0) {
             ManualHost manual_host = regist_dialog_server.manual_host;
-            if(manual_host.GetHost().isEmpty())
+            if (manual_host.GetHost().isEmpty())
                 manual_host.SetHost(host);
             manual_host.Register(rhost);
             settings->SetManualHost(manual_host);
+        } else if (!discovered_on_lan && !host.isEmpty() && host != QStringLiteral("255.255.255.255")) {
+            ManualHost manual_host(-1, host, true, rmac);
+            settings->SetManualHost(manual_host);
         }
+        regist_dialog_server = {};
     });
     return true;
 }
@@ -1610,9 +1817,12 @@ void QmlBackend::finishAutoRegister(const ChiakiRegisteredHost &host)
         emit error(tr("PS4 Console Not Main"), tr("Can't proceed...%1 is not your main PS4 console in PSN").arg(regist_dialog_server.discovery_host.host_name));
         return;
     }
+    settings->RemoveHiddenHost(HostMAC(host.server_mac));
     settings->AddRegisteredHost(host);
+    regist_dialog_server = {};
     setConnectState(PsnConnectState::RegistrationFinished);
     updatePsnHosts();
+    emit hostsChanged();
 }
 
 #ifdef CHIAKI_HAVE_WEBENGINE
@@ -1837,17 +2047,18 @@ bool QmlBackend::handlePsnLoginRedirect(const QUrl &url)
         return false;
     }
     PSNAccountID *psnId = new PSNAccountID(settings, this);
-    connect(psnId, &PSNAccountID::AccountIDResponse, this, [this, psnId](const QString &accountId) {
+    connect(psnId, &PSNAccountID::AccountIDResponse, this, [this](const QString &accountId) {
+        emit psnTokenChanged();
         emit psnLoginAccountIdDone(accountId);
     });
     connect(psnId, &PSNAccountID::AccountIDResponse, this, &QmlBackend::updatePsnHosts);
-    connect(psnId, &PSNAccountID::AccountIDError, [this](const QString &error) {
+    connect(psnId, &PSNAccountID::AccountIDError, this, [this](const QString &url, const QString &error) {
+        Q_UNUSED(url);
         qCWarning(chiakiGui) << "Could not retrieve psn token or account Id!" << error;
         emit psnLoginAccountIdError(error);
     });
     connect(psnId, &PSNAccountID::Finished, psnId, &QObject::deleteLater);
     psnId->GetPsnAccountId(code);
-    emit psnTokenChanged();
     return true;
 }
 
@@ -2643,7 +2854,6 @@ QString QmlBackend::openPsnLink()
 {
     QUrl url = psnLoginUrl();
     QDesktopServices::openUrl(url);
-    url = psnLoginUrl();
     return QString(url.toEncoded());
 }
 
@@ -2678,17 +2888,18 @@ void QmlBackend::initPsnAuth(const QUrl &url, const QJSValue &callback)
     }
     PSNAccountID *psnId = new PSNAccountID(settings, this);
     connect(psnId, &PSNAccountID::AccountIDResponse, this, &QmlBackend::updatePsnHosts);
-    connect(psnId, &PSNAccountID::AccountIDError, this, [cb](const QString &error) {
+    connect(psnId, &PSNAccountID::AccountIDError, this, [cb](const QString &url, const QString &error) {
+        Q_UNUSED(url);
         if (cb.isCallable())
             cb.call({error, false, true});
     });
-    connect(psnId, &PSNAccountID::AccountIDResponse, this, [cb]() {
+    connect(psnId, &PSNAccountID::AccountIDResponse, this, [this, cb]() {
+        emit psnTokenChanged();
         if (cb.isCallable())
             cb.call({QString("[I] PSN Remote Connection Tokens Generated."), true, true});
     });
     connect(psnId, &PSNAccountID::Finished, psnId, &QObject::deleteLater);
     psnId->GetPsnAccountId(code);
-    emit psnTokenChanged();
 }
 
 void QmlBackend::refreshAuth()
@@ -2747,6 +2958,8 @@ void QmlBackend::updatePsnHostsThread()
         }
         break;
     }
+    QMap<QString, PsnHost> new_nickname_hosts;
+    QMap<QString, PsnHost> new_psn_hosts;
     for (size_t i = 0; i < num_devices_ps5; i++)
     {
         ChiakiHolepunchDeviceInfo dev = device_info_ps5[i];
@@ -2758,23 +2971,27 @@ void QmlBackend::updatePsnHostsThread()
         QString name = QString(dev.device_name);
         bool ps5 = true;
         PsnHost psn_host(duid, name, ps5);
-        if(!psn_nickname_hosts.contains(name))
-            psn_nickname_hosts.insert(name, psn_host);
-	    if(!psn_hosts.contains(duid) && settings->GetNicknameRegisteredHostRegistered(name))
-		    psn_hosts.insert(duid, psn_host);
+        if(!new_nickname_hosts.contains(name))
+            new_nickname_hosts.insert(name, psn_host);
+        if(!new_psn_hosts.contains(duid) && settings->GetNicknameRegisteredHostRegistered(name))
+            new_psn_hosts.insert(duid, psn_host);
     }
     QByteArray duid_bytes(32, 'A');
     QString duid = QString(duid_bytes.toHex());
     QString name = QString("Main PS4 Console");
     bool ps5 = false;
     PsnHost psn_host(duid, name, ps5);
-    if(!psn_nickname_hosts.contains(name))
-        psn_nickname_hosts.insert(name, psn_host);
-    if(!psn_hosts.contains(duid) && (settings->GetPS4RegisteredHostsRegistered() > 0))
-        psn_hosts.insert(duid, psn_host);
+    if(!new_nickname_hosts.contains(name))
+        new_nickname_hosts.insert(name, psn_host);
+    if(!new_psn_hosts.contains(duid) && (settings->GetPS4RegisteredHostsRegistered() > 0))
+        new_psn_hosts.insert(duid, psn_host);
 
-    emit hostsChanged();
-    qCInfo(chiakiGui) << "Updated PSN hosts";
+    QMetaObject::invokeMethod(this, [this, new_nickname_hosts = std::move(new_nickname_hosts), new_psn_hosts = std::move(new_psn_hosts)]() mutable {
+        psn_nickname_hosts = std::move(new_nickname_hosts);
+        psn_hosts = std::move(new_psn_hosts);
+        emit hostsChanged();
+        qCInfo(chiakiGui) << "Updated PSN hosts";
+    }, Qt::QueuedConnection);
     if(device_info_ps5)
         chiaki_holepunch_free_device_list(&device_info_ps5);
 }

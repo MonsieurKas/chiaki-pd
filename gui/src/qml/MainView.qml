@@ -14,6 +14,16 @@ Pane {
     readonly property var selectedHost: (hostsView.currentItem && hostsView.currentItem.visible) ? hostsView.currentItem.hostData : null
     property var autoOptimizeResult: ({})
     readonly property bool hasVisibleHost: selectedHost !== null
+    readonly property int visibleHostCount: {
+        let count = 0;
+        if (Chiaki.hosts) {
+            for (let i = 0; i < Chiaki.hosts.length; ++i) {
+                if (Chiaki.hosts[i] && Chiaki.hosts[i].display)
+                    count++;
+            }
+        }
+        return count;
+    }
     readonly property bool selectedIsStandby: selectedHost !== null && selectedHost.state == "standby"
     readonly property bool selectedIsPsn: selectedHost !== null && Boolean(selectedHost.duid) && !selectedHost.discovered
 
@@ -215,7 +225,13 @@ Pane {
             event.accepted = true;
             break;
         case Qt.Key_F2:
-            root.showManualHostDialog();
+            root.showAddConsoleDialog();
+            event.accepted = true;
+            break;
+        case Qt.Key_Delete:
+        case Qt.Key_Backspace:
+            if (hostsView.currentItem && hostsView.currentItem.visible)
+                hostsView.currentItem.deleteHost();
             event.accepted = true;
             break;
         }
@@ -453,8 +469,8 @@ Pane {
 
                 RailButton {
                     glyphText: "+"
-                    tooltipText: qsTr("Add Manual Host  (F2 / R3)")
-                    onClicked: root.showManualHostDialog()
+                    tooltipText: qsTr("Add PlayStation  (F2 / R3)")
+                    onClicked: root.showAddConsoleDialog()
                 }
 
                 RailButton {
@@ -1164,7 +1180,7 @@ Pane {
                                     }
 
                                     Rectangle {
-                                        visible: selectedHost && (selectedHost.manual || (selectedHost.discovered && !selectedHost.registered))
+                                        visible: hasVisibleHost
                                         height: 46
                                         width: delRow.implicitWidth + 26
                                         radius: 14
@@ -1185,7 +1201,7 @@ Pane {
                                             }
 
                                             Label {
-                                                text: (selectedHost && selectedHost.manual) ? qsTr("Delete") : qsTr("Hide")
+                                                text: (selectedHost && selectedHost.discovered && !selectedHost.registered) ? qsTr("Hide") : qsTr("Remove")
                                                 font.pixelSize: 14
                                                 font.weight: Font.Medium
                                                 color: "#FDA4AF"
@@ -1289,7 +1305,7 @@ Pane {
                                     Label {
                                         id: addEmptyLbl
                                         anchors.centerIn: parent
-                                        text: qsTr("+  Add Manual Console")
+                                        text: qsTr("+  Add PlayStation")
                                         font.pixelSize: 14
                                         font.bold: true
                                         color: "#FFFFFF"
@@ -1298,7 +1314,7 @@ Pane {
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.showManualHostDialog()
+                                        onClicked: root.showAddConsoleDialog()
                                     }
                                 }
                             }
@@ -1617,10 +1633,36 @@ Pane {
                             Label {
                                 id: dockCountLabel
                                 anchors.centerIn: parent
-                                text: hostsView.count
+                                text: consolePane.visibleHostCount
                                 font.pixelSize: 11
                                 font.bold: true
                                 color: "#7DD3FC"
+                            }
+                        }
+
+                        Rectangle {
+                            radius: 10
+                            implicitHeight: 24
+                            implicitWidth: dockAddLbl.implicitWidth + 20
+                            color: dockAddMouse.containsMouse ? "#280EA5E9" : "#160EA5E9"
+                            border.width: 1
+                            border.color: dockAddMouse.containsMouse ? "#8838BDF8" : "#4438BDF8"
+
+                            Label {
+                                id: dockAddLbl
+                                anchors.centerIn: parent
+                                text: qsTr("+ Add PlayStation")
+                                font.pixelSize: 11
+                                font.bold: true
+                                color: "#7DD3FC"
+                            }
+
+                            MouseArea {
+                                id: dockAddMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.showAddConsoleDialog()
                             }
                         }
 
@@ -1671,10 +1713,7 @@ Pane {
                             }
 
                             function deleteHost() {
-                                if (modelData.manual)
-                                    root.showConfirmDialog(qsTr("Delete Console"), qsTr("Are you sure you want to delete this console?"), () => {Chiaki.deleteHost(index)});
-                                else if (modelData.discovered && !modelData.registered)
-                                    root.showConfirmDialog(qsTr("Hide Console"), qsTr("Are you sure you want to hide this console?") + "\n\n" + qsTr("Note: You can unhide from the Consoles section of the Settings under Hidden Consoles"), () => Chiaki.hideHost(modelData.mac, modelData.name));
+                                removeConsoleDialog.openFor(index, modelData);
                             }
 
                             function setConsolePin() {
@@ -1848,7 +1887,8 @@ Pane {
 
                     HintChip { keyLabel: "Enter"; actionLabel: qsTr("Stream") }
                     HintChip { keyLabel: "← →"; actionLabel: qsTr("Switch Console") }
-                    HintChip { keyLabel: "F2"; actionLabel: qsTr("Add Host") }
+                    HintChip { keyLabel: "F2"; actionLabel: qsTr("Add PlayStation") }
+                    HintChip { keyLabel: "Del"; actionLabel: qsTr("Remove"); visible: consolePane.hasVisibleHost }
                     HintChip { keyLabel: "Esc"; actionLabel: qsTr("Quit") }
 
                     Item { Layout.fillWidth: true }
@@ -2216,6 +2256,185 @@ Pane {
                     primary: true
                     text: qsTr("Done")
                     onClicked: autoOptimizeDialog.close()
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: removeConsoleDialog
+        property int targetIndex: -1
+        property var targetHost: null
+
+        function openFor(idx, hostObj) {
+            if (!hostObj)
+                return;
+            targetIndex = idx;
+            targetHost = hostObj;
+            open();
+        }
+
+        function performRemove(removeRegistration, hideDiscovered) {
+            const idx = targetIndex;
+            close();
+            if (idx >= 0) {
+                Chiaki.removeHost(idx, removeRegistration, hideDiscovered);
+                Qt.callLater(consolePane.selectFirstVisibleHost);
+            }
+        }
+
+        readonly property bool isDiscovered: Boolean(targetHost && targetHost.discovered)
+        readonly property bool isRegistered: Boolean(targetHost && targetHost.registered)
+        readonly property string hostTitle: targetHost ? (targetHost.name ? targetHost.name : (targetHost.ps5 ? "PlayStation 5" : "PlayStation 4")) : ""
+        readonly property string hostModeText: {
+            if (!targetHost) return "";
+            const gen = targetHost.ps5 ? "PlayStation 5" : "PlayStation 4";
+            const mode = targetHost.duid && !targetHost.discovered ? "PSN Cloud" : (targetHost.discovered ? "LAN Direct" : "Manual Host");
+            return gen + "  •  " + mode;
+        }
+
+        parent: Overlay.overlay
+        x: Math.round((root.width - width) / 2)
+        y: Math.round((root.height - height) / 2)
+        width: Math.min(480, root.width - 80)
+        modal: true
+        padding: 26
+        topPadding: 24
+        bottomPadding: 24
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        onOpened: removeCancelBtn.forceActiveFocus(Qt.TabFocusReason)
+        onClosed: consolePane.forceActiveFocus(Qt.TabFocusReason)
+
+        background: Rectangle {
+            radius: 24
+            color: "#F5090D18"
+            border.width: 1
+            border.color: "#2CFFFFFF"
+
+            Rectangle {
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                    topMargin: 1
+                    leftMargin: 30
+                    rightMargin: 30
+                }
+                height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: "#55F43F5E" }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
+        }
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 14
+            Keys.onEscapePressed: removeConsoleDialog.close()
+
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                radius: 10
+                color: "#22F43F5E"
+                border.width: 1
+                border.color: "#55F43F5E"
+                implicitWidth: removeBadgeLbl.implicitWidth + 20
+                implicitHeight: 24
+
+                Label {
+                    id: removeBadgeLbl
+                    anchors.centerIn: parent
+                    text: (removeConsoleDialog.isDiscovered && !removeConsoleDialog.isRegistered) ? qsTr("HIDE PLAYSTATION") : qsTr("REMOVE PLAYSTATION")
+                    font.pixelSize: 10
+                    font.bold: true
+                    font.letterSpacing: 1.2
+                    color: "#FDA4AF"
+                }
+            }
+
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: removeConsoleDialog.hostTitle
+                font.pixelSize: 21
+                font.bold: true
+                color: "#F8FAFC"
+                elide: Text.ElideRight
+            }
+
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: removeConsoleDialog.hostModeText
+                font.pixelSize: 12
+                color: "#7C8BA6"
+            }
+
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                font.pixelSize: 13
+                color: "#CBD5E1"
+                text: {
+                    if (removeConsoleDialog.isDiscovered && removeConsoleDialog.isRegistered)
+                        return qsTr("Remove this console's pairing credentials and hide it from the PlayStation Hub, or unregister it while keeping it visible on LAN.");
+                    if (removeConsoleDialog.isDiscovered && !removeConsoleDialog.isRegistered)
+                        return qsTr("Hide this discovered console from the PlayStation Hub. You can always bring it back from Add PlayStation or Settings → Consoles.");
+                    return qsTr("Remove this PlayStation and its saved credentials from the PlayStation Hub?");
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.topMargin: 6
+                spacing: 10
+
+                C.Button {
+                    visible: removeConsoleDialog.isDiscovered && removeConsoleDialog.isRegistered
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    danger: true
+                    text: qsTr("Remove & Hide")
+                    onClicked: removeConsoleDialog.performRemove(true, true)
+                }
+
+                C.Button {
+                    visible: removeConsoleDialog.isDiscovered && removeConsoleDialog.isRegistered
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    text: qsTr("Unregister Only (Keep Visible on LAN)")
+                    onClicked: removeConsoleDialog.performRemove(true, false)
+                }
+
+                C.Button {
+                    visible: removeConsoleDialog.isDiscovered && !removeConsoleDialog.isRegistered
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    danger: true
+                    text: qsTr("Hide from Hub")
+                    onClicked: removeConsoleDialog.performRemove(false, true)
+                }
+
+                C.Button {
+                    visible: !removeConsoleDialog.isDiscovered
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 42
+                    danger: true
+                    text: qsTr("Remove PlayStation")
+                    onClicked: removeConsoleDialog.performRemove(true, false)
+                }
+
+                C.Button {
+                    id: removeCancelBtn
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 40
+                    text: qsTr("Cancel")
+                    onClicked: removeConsoleDialog.close()
                 }
             }
         }

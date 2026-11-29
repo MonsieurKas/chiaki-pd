@@ -13,8 +13,9 @@ DialogView {
     property bool login
     property bool submitting: false
     property bool closing: false
-    property var psnurl: ""
-    title: qsTr("PSN Login")
+    property string psnurl: ""
+    property bool urlCopiedFeedback: false
+    title: login ? qsTr("PSN Login") : qsTr("PSN Public Lookup")
     buttonVisible: false
     buttonText: qsTr("Get Account ID")
     buttonEnabled: !submitting && url.text.trim()
@@ -112,7 +113,7 @@ DialogView {
                         Layout.preferredWidth: 300
                         from: 0
                         to: 100
-                        value: webView.web.loadProgress
+                        value: webView.web ? webView.web.loadProgress : 0
                         Material.roundedScale: Material.SmallScale
                         focusPolicy: Qt.NoFocus
                     }
@@ -274,96 +275,149 @@ DialogView {
                 }
             }
         }
-        GridLayout {
+        ColumnLayout {
             id: loginForm
             anchors {
                 top: parent.top
                 horizontalCenter: parent.horizontalCenter
-                topMargin: 50
+                topMargin: 36
             }
+            width: Math.min(parent.width - 64, 680)
             visible: false
-            columns: 2
-            rowSpacing: 10
-            columnSpacing: 20
+            spacing: 16
 
-            Label {
-                id: errorHeader
-                visible: false
-                text: "Retrieving PSN account ID failed with error"
-            }
+            C.SettingsCard {
+                title: qsTr("Browser Sign-In Steps")
+                subtitle: qsTr("Sign in with your PSN account in your browser, then paste the redirect URL below")
+                accentBorder: true
 
-            Label {
-                id: errorLabel
-                visible: false
-            }
-
-            Label {
-                text: qsTr("Open Web Browser with copied URL")
-                visible: psnurl
-            }
-
-            TextField {
-                id: openurl
-                echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
-                text: psnurl
-                visible: false
-                Layout.preferredWidth: 400
-            }
-
-            C.Button {
-                id: copyUrl
-                text: qsTr("Click to Re-Copy URL")
-                onClicked: {
-                    openurl.selectAll()
-                    openurl.copy()
+                Label {
+                    id: errorHeader
+                    Layout.fillWidth: true
+                    visible: false
+                    font.pixelSize: 13
+                    font.bold: true
+                    color: "#FDA4AF"
+                    text: qsTr("Retrieving PSN account ID failed:")
                 }
-                KeyNavigation.priority: KeyNavigation.BeforeItem
-                KeyNavigation.up: copyUrl
-                KeyNavigation.down: url
-                visible: psnurl
-            }
 
-            Label {
-                text: qsTr("Redirect URL from Web Browser")
-            }
+                Label {
+                    id: errorLabel
+                    Layout.fillWidth: true
+                    visible: false
+                    font.pixelSize: 12
+                    color: "#FDA4AF"
+                    wrapMode: Text.WordWrap
+                }
 
-            TextField {
-                id: url
-                echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
-                Layout.preferredWidth: 400
-                KeyNavigation.priority: {
-                    if(readOnly)
-                        KeyNavigation.BeforeItem
-                    else
-                        KeyNavigation.AfterItem
-                }
-                KeyNavigation.up: {
-                    if(psnurl)
-                        copyUrl
-                    else
-                        url
-                }
-                KeyNavigation.down: url
-                KeyNavigation.right: pasteUrl
-                C.Button {
-                    id: pasteUrl
-                    text: qsTr("Click to Paste URL")
-                    anchors {
-                        left: parent.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: 10
+                C.SettingsRow {
+                    showDivider: false
+                    title: qsTr("1. Sign in via your web browser")
+                    description: qsTr("A Sony PlayStation login page was opened. Re-open or copy the URL if needed.")
+
+                    RowLayout {
+                        spacing: 8
+
+                        C.Button {
+                            text: qsTr("Open Browser Again")
+                            onClicked: {
+                                psnurl = Chiaki.openPsnLink();
+                                if (psnurl) {
+                                    openurl.selectAll();
+                                    openurl.copy();
+                                }
+                            }
+                        }
+
+                        C.Button {
+                            id: copyUrl
+                            text: dialog.urlCopiedFeedback ? qsTr("Copied!") : qsTr("Copy Login URL")
+                            visible: Boolean(psnurl)
+                            onClicked: {
+                                openurl.selectAll();
+                                openurl.copy();
+                                dialog.urlCopiedFeedback = true;
+                                copyResetTimer.restart();
+                            }
+                        }
                     }
-                    KeyNavigation.priority: KeyNavigation.BeforeItem
-                    onClicked: url.paste()
-                    KeyNavigation.left: url
-                    KeyNavigation.up: {
-                        if(psnurl)
-                            copyUrl
-                        else
-                            pasteUrl
+                }
+
+                TextField {
+                    id: openurl
+                    echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
+                    text: psnurl
+                    visible: false
+                }
+
+                Timer {
+                    id: copyResetTimer
+                    interval: 1800
+                    onTriggered: dialog.urlCopiedFeedback = false
+                }
+
+                C.SettingsRow {
+                    title: qsTr("2. Copy the final redirect URL")
+                    description: qsTr("After signing in, your browser lands on a blank 'redirect' page. Copy the full URL from your browser's address bar.")
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: "#12FFFFFF"
                     }
-                    KeyNavigation.down: pasteUrl
-                    lastInFocusChain: true
+
+                    Label {
+                        text: qsTr("3. Paste the redirect URL below")
+                        font.pixelSize: 15
+                        font.weight: Font.Medium
+                        color: "#F1F5F9"
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        C.TextField {
+                            id: url
+                            Layout.fillWidth: true
+                            placeholderText: "https://remoteplay.dl.playstation.net/remoteplay/redirect?code=..."
+                            echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
+                            firstInFocusChain: true
+                            onAccepted: if (dialog.buttonEnabled) dialog.accepted()
+                        }
+
+                        C.Button {
+                            id: pasteUrl
+                            text: qsTr("Paste URL")
+                            lastInFocusChain: true
+                            onClicked: {
+                                url.readOnly = false;
+                                url.forceActiveFocus(Qt.TabFocusReason);
+                                url.paste();
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+
+                        Item { Layout.fillWidth: true }
+
+                        C.Button {
+                            primary: true
+                            implicitWidth: 190
+                            implicitHeight: 42
+                            text: qsTr("Get Account ID")
+                            enabled: dialog.buttonEnabled
+                            onClicked: dialog.accepted()
+                        }
+                    }
                 }
             }
         }
@@ -373,54 +427,80 @@ DialogView {
             anchors {
                 top: parent.top
                 horizontalCenter: parent.horizontalCenter
-                topMargin: parent.height / 10
+                topMargin: 48
             }
+            width: Math.min(parent.width - 64, 560)
             visible: false
+            spacing: 16
 
-            Label {
-                id: formLabel
-                Layout.alignment: Qt.AlignCenter
-                Layout.bottomMargin: 50
-                text: qsTr("This requires your PSN privacy settings to allow anyone to find you in your search")
-            }
+            C.SettingsCard {
+                title: qsTr("Find PSN Account ID by Username")
+                subtitle: qsTr("Requires your PSN privacy settings to allow anyone to find you in search")
+                accentBorder: true
 
-            C.TextField {
-                id: usernameField
-                echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
-                Layout.preferredWidth: 400
-                Layout.alignment: Qt.AlignCenter
-                firstInFocusChain: true
-                placeholderText: qsTr("Username")
-                onAccepted: submitButton.clicked()
-            }
+                Label {
+                    id: formLabel
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    font.pixelSize: 13
+                    color: "#FDA4AF"
+                    wrapMode: Text.WordWrap
+                    text: ""
+                }
 
-            C.Button {
-                id: submitButton
-                Layout.preferredWidth: 400
-                Layout.alignment: Qt.AlignCenter
-                lastInFocusChain: true
-                text: qsTr("Submit")
-                onClicked: {
-                    const username = usernameField.text.trim();
-                    if (!username.length || !enabled)
-                        return;
-                    const request = new XMLHttpRequest();
-                    request.onreadystatechange = function() {
-                        if (request.readyState === XMLHttpRequest.DONE) {
-                            const response = JSON.parse(request.response);
-                            const accountId = response["encoded_id"];
-                            if (accountId) {
-                                dialog.callback(accountId);
-                                dialog.close();
-                            } else {
-                                enabled = true;
-                                formLabel.text = qsTr("Error: %1!").arg(response["error"]);
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    C.TextField {
+                        id: usernameField
+                        echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
+                        Layout.fillWidth: true
+                        firstInFocusChain: true
+                        placeholderText: qsTr("PSN Online Username")
+                        onAccepted: submitButton.clicked()
+                    }
+
+                    C.Button {
+                        id: submitButton
+                        primary: true
+                        implicitWidth: 130
+                        lastInFocusChain: true
+                        text: qsTr("Find ID")
+                        onClicked: {
+                            const username = usernameField.text.trim();
+                            if (!username.length || !enabled)
+                                return;
+                            formLabel.text = "";
+                            const request = new XMLHttpRequest();
+                            request.onreadystatechange = function() {
+                                if (request.readyState === XMLHttpRequest.DONE) {
+                                    if (request.status >= 200 && request.status < 300) {
+                                        try {
+                                            const response = JSON.parse(request.responseText);
+                                            const accountId = response["encoded_id"];
+                                            if (accountId) {
+                                                dialog.callback(accountId);
+                                                dialog.close();
+                                            } else {
+                                                enabled = true;
+                                                formLabel.text = qsTr("Error: %1").arg(response["error"] || qsTr("Not found"));
+                                            }
+                                        } catch (e) {
+                                            enabled = true;
+                                            formLabel.text = qsTr("Error: Invalid response");
+                                        }
+                                    } else {
+                                        enabled = true;
+                                        formLabel.text = qsTr("Lookup failed (HTTP %1)").arg(request.status);
+                                    }
+                                }
                             }
+                            request.open("GET", "https://psn.flipscreen.games/search.php?username=%1".arg(encodeURIComponent(username)));
+                            request.send();
+                            enabled = false;
                         }
                     }
-                    request.open("GET", "https://psn.flipscreen.games/search.php?username=%1".arg(encodeURIComponent(username)));
-                    request.send();
-                    enabled = false;
                 }
             }
         }

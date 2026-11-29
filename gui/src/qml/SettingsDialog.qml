@@ -1909,7 +1909,7 @@ DialogView {
                             bottomPadding: 26
                             firstInFocusChain: true
                             text: qsTr("Register New")
-                            onClicked: root.showRegistDialog("255.255.255.255", true)
+                            onClicked: root.showAddConsoleDialog()
                             Material.roundedScale: Material.SmallScale
                         }
 
