@@ -12,6 +12,7 @@ Pane {
     padding: 0
 
     readonly property var selectedHost: (hostsView.currentItem && hostsView.currentItem.visible) ? hostsView.currentItem.hostData : null
+    property var autoOptimizeResult: ({})
     readonly property bool hasVisibleHost: selectedHost !== null
     readonly property bool selectedIsStandby: selectedHost !== null && selectedHost.state == "standby"
     readonly property bool selectedIsPsn: selectedHost !== null && Boolean(selectedHost.duid) && !selectedHost.discovered
@@ -73,6 +74,7 @@ Pane {
     }
 
     function applyQuickUpscaler(upscalerIndex) {
+        Chiaki.settings.autoOptimizeEnabled = false;
         Chiaki.settings.placeboUpscaler = upscalerIndex;
         if (upscalerIndex >= 11) {
             Chiaki.settings.videoPreset = 5;
@@ -875,6 +877,42 @@ Pane {
                                             color: (selectedHost && selectedHost.registered) ? "#CBD5E1" : "#FBBF24"
                                         }
                                     }
+
+                                    Rectangle {
+                                        id: autoOptimizePill
+                                        readonly property bool isActive: Chiaki.settings.autoOptimizeEnabled
+                                        radius: 12
+                                        implicitWidth: autoPillLbl.implicitWidth + 22
+                                        implicitHeight: 28
+                                        color: {
+                                            if (autoPillMouse.containsMouse)
+                                                return isActive ? "#380EA5E9" : "#2E0070F3";
+                                            return isActive ? "#260EA5E9" : "#1A0070F3";
+                                        }
+                                        border.width: 1
+                                        border.color: (autoPillMouse.containsMouse || isActive) ? "#9938BDF8" : "#6638BDF8"
+
+                                        Label {
+                                            id: autoPillLbl
+                                            anchors.centerIn: parent
+                                            text: autoOptimizePill.isActive ? qsTr("✦  AUTO · ON") : qsTr("✦  AUTO")
+                                            font.pixelSize: 11
+                                            font.bold: true
+                                            font.letterSpacing: 0.9
+                                            color: autoOptimizePill.isActive ? "#E0F2FE" : "#7DD3FC"
+                                        }
+
+                                        MouseArea {
+                                            id: autoPillMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                consolePane.autoOptimizeResult = Chiaki.applyAutoOptimize(hostsView.currentIndex);
+                                                autoOptimizeDialog.open();
+                                            }
+                                        }
+                                    }
                                 }
 
                                 Label {
@@ -1469,6 +1507,7 @@ Pane {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
+                                                Chiaki.settings.autoOptimizeEnabled = false;
                                                 Chiaki.settings.vSyncEnabled = !Chiaki.settings.vSyncEnabled;
                                                 if (Chiaki.window.runtimeRendererBackend === 1 && Chiaki.settings.restartApplication())
                                                     Qt.quit();
@@ -1512,22 +1551,34 @@ Pane {
                                     SegPill {
                                         text: "Auto"
                                         active: Chiaki.settings.upscaleTarget === 0
-                                        onClicked: Chiaki.settings.upscaleTarget = 0
+                                        onClicked: {
+                                            Chiaki.settings.autoOptimizeEnabled = false;
+                                            Chiaki.settings.upscaleTarget = 0;
+                                        }
                                     }
                                     SegPill {
                                         text: "1080p"
                                         active: Chiaki.settings.upscaleTarget === 1
-                                        onClicked: Chiaki.settings.upscaleTarget = 1
+                                        onClicked: {
+                                            Chiaki.settings.autoOptimizeEnabled = false;
+                                            Chiaki.settings.upscaleTarget = 1;
+                                        }
                                     }
                                     SegPill {
                                         text: "2K QHD"
                                         active: Chiaki.settings.upscaleTarget === 2
-                                        onClicked: Chiaki.settings.upscaleTarget = 2
+                                        onClicked: {
+                                            Chiaki.settings.autoOptimizeEnabled = false;
+                                            Chiaki.settings.upscaleTarget = 2;
+                                        }
                                     }
                                     SegPill {
                                         text: "4K UHD"
                                         active: Chiaki.settings.upscaleTarget === 3
-                                        onClicked: Chiaki.settings.upscaleTarget = 3
+                                        onClicked: {
+                                            Chiaki.settings.autoOptimizeEnabled = false;
+                                            Chiaki.settings.upscaleTarget = 3;
+                                        }
                                     }
                                 }
                             }
@@ -1934,6 +1985,238 @@ Pane {
                 primary: true
                 text: qsTr("Close")
                 onClicked: donateDialog.close()
+            }
+        }
+    }
+
+    Dialog {
+        id: autoOptimizeDialog
+        parent: Overlay.overlay
+        x: Math.round((root.width - width) / 2)
+        y: Math.round((root.height - height) / 2)
+        width: Math.min(540, root.width - 80)
+        modal: true
+        padding: 26
+        topPadding: 24
+        bottomPadding: 24
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        onOpened: autoDoneBtn.forceActiveFocus(Qt.TabFocusReason)
+        onClosed: consolePane.forceActiveFocus(Qt.TabFocusReason)
+
+        background: Rectangle {
+            radius: 24
+            color: "#F5090D18"
+            border.width: 1
+            border.color: "#2CFFFFFF"
+
+            Rectangle {
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                    topMargin: 1
+                    leftMargin: 30
+                    rightMargin: 30
+                }
+                height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: "#5538BDF8" }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
+        }
+
+        ColumnLayout {
+            width: parent.width
+            spacing: 14
+            Keys.onEscapePressed: autoOptimizeDialog.close()
+
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                radius: 10
+                color: "#1F0EA5E9"
+                border.width: 1
+                border.color: "#5538BDF8"
+                implicitWidth: autoBadgeLbl.implicitWidth + 20
+                implicitHeight: 24
+
+                Label {
+                    id: autoBadgeLbl
+                    anchors.centerIn: parent
+                    text: qsTr("✦ HARDWARE & NETWORK AUTO-TUNE")
+                    font.pixelSize: 10
+                    font.bold: true
+                    font.letterSpacing: 1.2
+                    color: "#7DD3FC"
+                }
+            }
+
+            Label {
+                Layout.alignment: Qt.AlignHCenter
+                text: qsTr("Optimal Profile Applied")
+                font.pixelSize: 21
+                font.bold: true
+                color: "#F8FAFC"
+            }
+
+            GridLayout {
+                Layout.fillWidth: true
+                columns: 2
+                columnSpacing: 10
+                rowSpacing: 10
+
+                Repeater {
+                    model: [
+                        { label: qsTr("CPU"), value: consolePane.autoOptimizeResult.cpuText || qsTr("Auto") },
+                        { label: qsTr("GPU"), value: consolePane.autoOptimizeResult.gpuText || qsTr("Auto") },
+                        { label: qsTr("DISPLAY"), value: consolePane.autoOptimizeResult.displayText || qsTr("Auto") },
+                        { label: qsTr("NETWORK"), value: consolePane.autoOptimizeResult.networkText || qsTr("Auto") }
+                    ]
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 54
+                        radius: 12
+                        color: "#0CFFFFFF"
+                        border.width: 1
+                        border.color: "#18FFFFFF"
+
+                        ColumnLayout {
+                            anchors {
+                                fill: parent
+                                leftMargin: 12
+                                rightMargin: 12
+                                topMargin: 8
+                                bottomMargin: 8
+                            }
+                            spacing: 2
+
+                            Label {
+                                text: modelData.label
+                                font.pixelSize: 10
+                                font.bold: true
+                                font.letterSpacing: 0.9
+                                color: "#64748B"
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: modelData.value
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: "#E2E8F0"
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: appliedProfileCol.implicitHeight + 24
+                radius: 14
+                color: "#140EA5E9"
+                border.width: 1
+                border.color: "#3838BDF8"
+
+                ColumnLayout {
+                    id: appliedProfileCol
+                    anchors {
+                        fill: parent
+                        margins: 12
+                    }
+                    spacing: 6
+
+                    Label {
+                        text: qsTr("APPLIED CONFIGURATION (%1)").arg(consolePane.autoOptimizeResult.consoleText || "PS5")
+                        font.pixelSize: 10
+                        font.bold: true
+                        font.letterSpacing: 1.0
+                        color: "#7DD3FC"
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Stream:  %1").arg(consolePane.autoOptimizeResult.streamProfileText || "")
+                        font.pixelSize: 12
+                        color: "#F8FAFC"
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Upscaler:  %1").arg(consolePane.autoOptimizeResult.upscalerText || "")
+                        font.pixelSize: 12
+                        color: "#F8FAFC"
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Pipeline:  %1").arg(consolePane.autoOptimizeResult.pipelineText || "")
+                        font.pixelSize: 12
+                        color: "#CBD5E1"
+                        elide: Text.ElideRight
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("Audio & Window:  %1").arg(consolePane.autoOptimizeResult.audioWindowText || "")
+                        font.pixelSize: 12
+                        color: "#CBD5E1"
+                        elide: Text.ElideRight
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: Boolean(consolePane.autoOptimizeResult.restartRecommended)
+                Layout.fillWidth: true
+                implicitHeight: restartNoteLbl.implicitHeight + 16
+                radius: 10
+                color: "#26F59E0B"
+                border.width: 1
+                border.color: "#55F59E0B"
+
+                Label {
+                    id: restartNoteLbl
+                    anchors {
+                        fill: parent
+                        leftMargin: 12
+                        rightMargin: 12
+                        topMargin: 8
+                        bottomMargin: 8
+                    }
+                    text: qsTr("Restart Chiaki-pd to apply the updated Vulkan / Direct Mapping backend.")
+                    font.pixelSize: 12
+                    color: "#FCD34D"
+                    wrapMode: Text.WordWrap
+                }
+            }
+
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 4
+                spacing: 12
+
+                C.Button {
+                    visible: Boolean(consolePane.autoOptimizeResult.restartRecommended)
+                    Layout.preferredWidth: 148
+                    Layout.preferredHeight: 40
+                    text: qsTr("Restart Now")
+                    onClicked: {
+                        if (Chiaki.settings.restartApplication())
+                            Qt.quit();
+                    }
+                }
+
+                C.Button {
+                    id: autoDoneBtn
+                    Layout.preferredWidth: 148
+                    Layout.preferredHeight: 40
+                    primary: true
+                    text: qsTr("Done")
+                    onClicked: autoOptimizeDialog.close()
+                }
             }
         }
     }
