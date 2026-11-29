@@ -301,6 +301,17 @@ void QmlSettings::setFullscreenDoubleClick(bool enabled)
     emit fullscreenDoubleClickChanged();
 }
 
+bool QmlSettings::autoOptimizeEnabled() const
+{
+    return settings->GetAutoOptimizeEnabled();
+}
+
+void QmlSettings::setAutoOptimizeEnabled(bool enabled)
+{
+    settings->SetAutoOptimizeEnabled(enabled);
+    emit autoOptimizeEnabledChanged();
+}
+
 bool QmlSettings::buttonsByPosition() const
 {
     return settings->GetButtonsByPosition();
@@ -1925,6 +1936,7 @@ void QmlSettings::refreshAllKeys()
     emit displayTargetPrimChanged();
     emit displayTargetTrcChanged();
     emit fullscreenDoubleClickChanged();
+    emit autoOptimizeEnabledChanged();
     emit fpsLocalPS4Changed();
     emit fpsRemotePS4Changed();
     emit fpsLocalPS5Changed();

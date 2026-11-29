@@ -253,6 +253,9 @@ class Settings : public QObject
 		bool GetDiscoveryEnabled() const		{ return settings.value("settings/auto_discovery", true).toBool(); }
 		void SetDiscoveryEnabled(bool enabled)	{ settings.setValue("settings/auto_discovery", enabled); }
 
+		bool GetAutoOptimizeEnabled() const		{ return settings.value("settings/auto_optimize_enabled", false).toBool(); }
+		void SetAutoOptimizeEnabled(bool enabled)	{ settings.setValue("settings/auto_optimize_enabled", enabled); }
+
 		QRect GetGeometry() const;
 		void SetGeometry(QRect geometry);
 

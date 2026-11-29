@@ -31,15 +31,16 @@ DialogView {
         return false;
     }
     function flickVisibilityTarget(flick, item) {
+        let best = item;
         let current = item;
         while (current && current !== flick && current !== flick.contentItem) {
-            if (current.parent === flick.contentItem)
-                return current;
-            if (current.parent && current.parent.parent === flick.contentItem)
-                return current;
+            if (current.parent === flick.contentItem || (current.parent && current.parent.parent === flick.contentItem))
+                break;
+            if (current.height > 0 && current.height <= 140 && current.height >= best.height)
+                best = current;
             current = current.parent;
         }
-        return item;
+        return best;
     }
     function ensureItemVisibleInFlick(flick, item) {
         if (!flick || !item || !flickContainsItem(flick, item))
@@ -47,10 +48,11 @@ DialogView {
         const target = flickVisibilityTarget(flick, item);
         const top = target.mapToItem(flick.contentItem, 0, 0).y;
         const bottom = top + target.height;
-        if (top < flick.contentY)
-            flick.contentY = top;
-        else if (bottom > flick.contentY + flick.height)
-            flick.contentY = bottom - flick.height;
+        const maxContentY = Math.max(0, flick.contentHeight - flick.height);
+        if (top < flick.contentY + 24)
+            flick.contentY = Math.max(0, top - 24);
+        else if (bottom > flick.contentY + flick.height - 24)
+            flick.contentY = Math.min(maxContentY, bottom - flick.height + 24);
     }
     function itemIsInsideNestedScrollable(flick, item) {
         let current = item ? item.parent : null;
@@ -104,6 +106,18 @@ DialogView {
         if (item)
             item.forceActiveFocus(Qt.TabFocusReason);
     }
+    function resetActiveTabScrollAndFocus() {
+        const flick = activeSettingsFlick();
+        if (flick)
+            flick.contentY = 0;
+        focusCurrentTabFirstItem();
+        Qt.callLater(function() {
+            const currentFlick = activeSettingsFlick();
+            if (currentFlick)
+                currentFlick.contentY = 0;
+        });
+    }
+    StackView.onActivated: Qt.callLater(dialog.resetActiveTabScrollAndFocus)
     function activeSettingsFlick() {
         switch (currentTab) {
         case 0: return generalFlick;
@@ -360,8 +374,7 @@ DialogView {
                     anchors.fill: parent
                     currentIndex: dialog.currentTab
                     onCurrentIndexChanged: {
-                        dialog.focusCurrentTabFirstItem()
-                        Qt.callLater(dialog.ensureActiveFocusVisible)
+                        dialog.resetActiveTabScrollAndFocus()
                     }
 
             Item {
@@ -599,20 +612,55 @@ DialogView {
                             width: Math.min(parent.width - 56, 860)
                             spacing: 14
 
-                            ColumnLayout {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                spacing: 4
+                                spacing: 12
 
-                                Label {
-                                    text: qsTr("Video & Upscaling")
-                                    font.pixelSize: 24
-                                    font.bold: true
-                                    color: "#f8fafc"
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+
+                                    Label {
+                                        text: qsTr("Video & Upscaling")
+                                        font.pixelSize: 24
+                                        font.bold: true
+                                        color: "#f8fafc"
+                                    }
+                                    Label {
+                                        text: qsTr("Super resolution upscaling, display behavior, and hardware decoding")
+                                        font.pixelSize: 14
+                                        color: "#64748b"
+                                    }
                                 }
-                                Label {
-                                    text: qsTr("Super resolution upscaling, display behavior, and hardware decoding")
-                                    font.pixelSize: 14
-                                    color: "#64748b"
+
+                                Rectangle {
+                                    radius: 16
+                                    implicitWidth: settingsAutoLbl.implicitWidth + 24
+                                    implicitHeight: 34
+                                    color: settingsAutoMouse.containsMouse ? "#2E0EA5E9" : "#1F0EA5E9"
+                                    border.width: 1
+                                    border.color: settingsAutoMouse.containsMouse ? "#9938BDF8" : "#6638BDF8"
+
+                                    Label {
+                                        id: settingsAutoLbl
+                                        anchors.centerIn: parent
+                                        text: qsTr("✦ Auto-Optimize")
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                        color: "#7DD3FC"
+                                    }
+
+                                    MouseArea {
+                                        id: settingsAutoMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            const res = Chiaki.applyAutoOptimize(-1);
+                                            if (res && res.summaryText && typeof root.showInfoDialog === "function")
+                                                root.showInfoDialog(qsTr("Auto-Optimize Applied"), res.summaryText);
+                                        }
+                                    }
                                 }
                             }
 

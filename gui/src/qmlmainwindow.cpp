@@ -6203,11 +6203,13 @@ void QmlMainWindow::schedulePostDeferredSwapIfNeeded() {
   const bool buffered = hasBufferedWork();
   const bool missed =
       deferred_present_missed_render.fetchAndStoreOrdered(0) != 0;
+  const bool ui_priority =
+      ui_priority_update_pending.fetchAndStoreOrdered(0) != 0;
   const bool ui_or_ctrl = quick_need_sync.loadAcquire() != 0 ||
                           quick_need_render.loadAcquire() != 0 ||
                           swapchain_recreate_pending.loadAcquire() != 0 ||
                           placebo_reset_pending.loadAcquire() != 0 ||
-                          ui_priority_update_pending.loadAcquire() != 0;
+                          ui_priority;
   if (!buffered && !missed && !ui_or_ctrl)
     return;
 
@@ -6240,14 +6242,15 @@ void QmlMainWindow::schedulePostDeferredSwapIfNeeded() {
     return;
   }
 
+  const bool need_finalize = missed || ui_or_ctrl;
   QMetaObject::invokeMethod(
       this,
-      [this]() {
+      [this, need_finalize]() {
         if (shutting_down.loadAcquire() != 0)
           return;
         if (hasBufferedWork())
           scheduleUpdate(bypass_frame_queue, UpdateRequestReason::PendingFrame);
-        else if (hasPendingPostSwapWork())
+        else if (need_finalize || hasPendingPostSwapWork())
           scheduleUpdate(false, UpdateRequestReason::FinalizePending);
       },
       Qt::QueuedConnection);
@@ -7182,7 +7185,11 @@ void QmlMainWindow::render() {
             else if (this->hasBufferedWork())
               scheduleUpdate(bypass_frame_queue,
                              UpdateRequestReason::PendingFrame);
-            else
+            else if (quick_need_sync.loadAcquire() != 0 ||
+                     quick_need_render.loadAcquire() != 0 ||
+                     swapchain_recreate_pending.loadAcquire() != 0 ||
+                     placebo_reset_pending.loadAcquire() != 0 ||
+                     ui_priority_update_pending.loadAcquire() != 0)
               scheduleUpdate(false, UpdateRequestReason::FinalizePending);
           },
           Qt::QueuedConnection);
@@ -7200,6 +7207,7 @@ void QmlMainWindow::render() {
     finalize_render();
     return;
   }
+  ui_priority_update_pending.storeRelease(0);
   const bool swapchain_recreated =
       swapchain_recreate_pending.fetchAndStoreRelaxed(0) != 0;
   if (swapchain_recreated) {

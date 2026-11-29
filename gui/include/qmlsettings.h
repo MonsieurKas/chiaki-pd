@@ -38,6 +38,7 @@ class QmlSettings : public QObject
     Q_PROPERTY(int displayTargetPrim READ displayTargetPrim WRITE setDisplayTargetPrim NOTIFY displayTargetPrimChanged)
     Q_PROPERTY(int displayTargetTrc READ displayTargetTrc WRITE setDisplayTargetTrc NOTIFY displayTargetTrcChanged)
     Q_PROPERTY(bool fullscreenDoubleClick READ fullscreenDoubleClick WRITE setFullscreenDoubleClick NOTIFY fullscreenDoubleClickChanged)
+    Q_PROPERTY(bool autoOptimizeEnabled READ autoOptimizeEnabled WRITE setAutoOptimizeEnabled NOTIFY autoOptimizeEnabledChanged)
     Q_PROPERTY(int fpsLocalPS4 READ fpsLocalPS4 WRITE setFpsLocalPS4 NOTIFY fpsLocalPS4Changed)
     Q_PROPERTY(int fpsRemotePS4 READ fpsRemotePS4 WRITE setFpsRemotePS4 NOTIFY fpsRemotePS4Changed)
     Q_PROPERTY(int fpsLocalPS5 READ fpsLocalPS5 WRITE setFpsLocalPS5 NOTIFY fpsLocalPS5Changed)
@@ -244,6 +245,9 @@ public:
 #endif
     bool fullscreenDoubleClick() const;
     void setFullscreenDoubleClick(bool enabled);
+
+    bool autoOptimizeEnabled() const;
+    void setAutoOptimizeEnabled(bool enabled);
 
     bool remotePlayAsk() const;
     void setRemotePlayAsk(bool asked);
@@ -639,6 +643,7 @@ signals:
     void echoSuppressLevelChanged();
 #endif
     void fullscreenDoubleClickChanged();
+    void autoOptimizeEnabledChanged();
     void remotePlayAskChanged();
     void addSteamShortcutAskChanged();
     void hideCursorChanged();
