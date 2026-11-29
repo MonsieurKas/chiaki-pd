@@ -138,6 +138,8 @@ bool RtxVsrProcessor::initialize(ID3D11Device *external_device)
 		available_ = false;
 		return false;
 	}
+	// Optional D3D11.1 video context for explicit SDR/HDR10 color space configuration
+	(void)context_->QueryInterface(IID_ID3D11VideoContext1, reinterpret_cast<void **>(&video_context1_));
 
 	// Probe support with a standard 720p -> 1440p video processor setup
 	if (!ensurePipeline(1280, 720, 2560, 1440, DXGI_FORMAT_NV12, DXGI_FORMAT_B8G8R8A8_UNORM)) {
@@ -174,6 +176,7 @@ void RtxVsrProcessor::releasePipeline()
 void RtxVsrProcessor::shutdown()
 {
 	releasePipeline();
+	safeRelease(video_context1_);
 	safeRelease(video_context_);
 	safeRelease(video_device_);
 	safeRelease(context_);
@@ -424,6 +427,15 @@ AVFrame *RtxVsrProcessor::processFrame(const AVFrame *src_frame, uint32_t dst_w,
 	if (!available_)
 		return nullptr;
 
+	const bool is_hdr10 = (src_fmt == DXGI_FORMAT_P010)
+		|| (src_frame->color_trc == AVCOL_TRC_SMPTE2084)
+		|| (src_frame->color_primaries == AVCOL_PRI_BT2020);
+	if (is_hdr10 && !video_context1_) {
+		// Preserve 10-bit PQ HDR10 via NIS/libplacebo if D3D11.1 color space APIs are unavailable.
+		last_hr_ = E_NOINTERFACE;
+		return nullptr;
+	}
+
 	auto lockGuard = [d3d_ctx](bool lock) {
 		if (d3d_ctx && d3d_ctx->lock) {
 			if (lock)
@@ -435,7 +447,8 @@ AVFrame *RtxVsrProcessor::processFrame(const AVFrame *src_frame, uint32_t dst_w,
 
 	lockGuard(true);
 
-	const DXGI_FORMAT dst_fmt = DXGI_FORMAT_B8G8R8A8_UNORM;
+	const DXGI_FORMAT dst_fmt = is_hdr10 ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_B8G8R8A8_UNORM;
+	const AVPixelFormat out_pix_fmt = is_hdr10 ? AV_PIX_FMT_X2BGR10LE : AV_PIX_FMT_BGRA;
 	if (!ensurePipeline(src_w, src_h, aligned_dst_w, aligned_dst_h, src_fmt, dst_fmt)) {
 		lockGuard(false);
 		return nullptr;
@@ -448,6 +461,18 @@ AVFrame *RtxVsrProcessor::processFrame(const AVFrame *src_frame, uint32_t dst_w,
 		}
 		input_tex = upload_tex_;
 		input_subresource = 0;
+	}
+
+	if (video_context1_) {
+		const bool full_range = src_frame->color_range == AVCOL_RANGE_JPEG;
+		const DXGI_COLOR_SPACE_TYPE in_csp = is_hdr10
+			? DXGI_COLOR_SPACE_YCBCR_STUDIO_G2084_LEFT_P2020
+			: (full_range ? DXGI_COLOR_SPACE_YCBCR_FULL_G22_LEFT_P709 : DXGI_COLOR_SPACE_YCBCR_STUDIO_G22_LEFT_P709);
+		const DXGI_COLOR_SPACE_TYPE out_csp = is_hdr10
+			? DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020
+			: DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+		video_context1_->VideoProcessorSetStreamColorSpace1(vp_, 0, in_csp);
+		video_context1_->VideoProcessorSetOutputColorSpace1(vp_, out_csp);
 	}
 
 	D3D11_VIDEO_PROCESSOR_INPUT_VIEW_DESC vpiv_desc = {};
@@ -490,7 +515,7 @@ AVFrame *RtxVsrProcessor::processFrame(const AVFrame *src_frame, uint32_t dst_w,
 		return nullptr;
 	}
 
-	out_frame->format = AV_PIX_FMT_BGRA;
+	out_frame->format = out_pix_fmt;
 	out_frame->width = static_cast<int>(aligned_dst_w);
 	out_frame->height = static_cast<int>(aligned_dst_h);
 	if (av_frame_get_buffer(out_frame, 32) < 0) {
@@ -509,11 +534,13 @@ AVFrame *RtxVsrProcessor::processFrame(const AVFrame *src_frame, uint32_t dst_w,
 	lockGuard(false);
 
 	av_frame_copy_props(out_frame, src_frame);
-	out_frame->format = AV_PIX_FMT_BGRA;
+	out_frame->format = out_pix_fmt;
 	out_frame->width = static_cast<int>(aligned_dst_w);
 	out_frame->height = static_cast<int>(aligned_dst_h);
 	out_frame->colorspace = AVCOL_SPC_RGB;
 	out_frame->color_range = AVCOL_RANGE_JPEG;
+	out_frame->color_primaries = is_hdr10 ? AVCOL_PRI_BT2020 : AVCOL_PRI_BT709;
+	out_frame->color_trc = is_hdr10 ? AVCOL_TRC_SMPTE2084 : AVCOL_TRC_BT709;
 	return out_frame;
 }
 

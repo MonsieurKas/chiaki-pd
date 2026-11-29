@@ -52,6 +52,7 @@ class StatsOverlayWidget;
 class BufferedPlaybackPacerThread;
 class DeferredPresentPacerThread;
 class DeferredSwapThread;
+class QTimer;
 
 class QmlMainWindow : public QWindow
 {
@@ -67,6 +68,8 @@ class QmlMainWindow : public QWindow
     Q_PROPERTY(int runtimeRendererBackend READ runtimeRendererBackend CONSTANT)
     Q_PROPERTY(double queueDepthAverage READ queueDepthAverage NOTIFY queueDepthAverageChanged)
     Q_PROPERTY(double pendingFrameAge READ pendingFrameAge NOTIFY pendingFrameAgeChanged)
+    Q_PROPERTY(bool isFullScreen READ isFullScreen NOTIFY fullScreenChanged)
+    Q_PROPERTY(bool streamMouseHudVisible READ streamMouseHudVisible NOTIFY streamMouseHudVisibleChanged)
 
 public:
     enum class UpdateRequestReason {
@@ -137,6 +140,10 @@ public:
 
     void fullscreenTime();
     void normalTime();
+    bool isFullScreen() const;
+    bool streamMouseHudVisible() const { return stream_mouse_hud_visible; }
+    void applyHubFixedWindowSize();
+    void unlockStreamWindowSize();
 
     bool isStreamWindowAdjustable() { return is_stream_window_adjustable; }
     void setStreamWindowAdjustable(bool adjustable) { is_stream_window_adjustable = adjustable; }
@@ -148,6 +155,13 @@ public:
         return QSize(cached_swapchain_width.loadAcquire(), cached_swapchain_height.loadAcquire());
     }
 
+    bool isDirectFrameMapping() const { return bypass_frame_queue; }
+    bool hasSeparateRenderThread() const { return owns_render_thread; }
+    QString gpuName() const;
+    QString presentModeName() const;
+    double displayRefreshRate() const;
+    bool tryPresentFrameDirect(ChiakiFfmpegFrame frame, int32_t frames_lost, qint64 decoder_delivery_us);
+
     VideoPreset videoPreset() const;
     void setVideoPreset(VideoPreset mode);
 
@@ -158,6 +172,10 @@ public:
     Q_INVOKABLE void setStatsOverlayActive(bool active);
     Q_INVOKABLE void noteLoadingTransitionComplete();
     Q_INVOKABLE void presentStartupWarmupFrame(unsigned width, unsigned height, bool hdr);
+    Q_INVOKABLE void toggleFullScreen();
+    Q_INVOKABLE void exitFullScreen();
+    Q_INVOKABLE void setStreamMouseHudBounds(qreal x, qreal y, qreal w, qreal h);
+    Q_INVOKABLE void hideStreamMouseHud();
     void armVerbosePlaceboQuietWindow();
     bool startupWarmupFrameActive() const { return startup_warmup_frame_active; }
 
@@ -188,6 +206,8 @@ signals:
     void pendingFrameAgeChanged();
     void loadingTransitionCompleteChanged();
     void statsOverlayActiveChanged();
+    void fullScreenChanged();
+    void streamMouseHudVisibleChanged();
 
 private:
     friend class BufferedPlaybackPacerThread;
@@ -220,7 +240,15 @@ private:
                              bool pending_frame_waiting,
                              bool pending_overflow_waiting,
                              qint64 present_interval_us,
-                             qint64 present_submit_interval_us);
+                             qint64 present_submit_interval_us,
+                             qint64 render_us,
+                             qint64 frame_delivery_us,
+                             int dst_w,
+                             int dst_h,
+                             bool is_new_video_frame,
+                             bool record_perf);
+    bool hasPendingPostSwapWork();
+    void schedulePostDeferredSwapIfNeeded();
     void finalizeDeferredPresentIfIdle();
     void processDeferredSwapTask(qint64 submit_begin_us,
                                  int queue_depth_at_submit,
@@ -228,7 +256,13 @@ private:
                                  bool pending_frame_waiting,
                                  bool pending_overflow_waiting,
                                  qint64 present_interval_us,
-                                 qint64 present_submit_interval_us);
+                                 qint64 present_submit_interval_us,
+                                 qint64 render_us,
+                                 qint64 frame_delivery_us,
+                                 int dst_w,
+                                 int dst_h,
+                                 bool is_new_video_frame,
+                                 bool record_perf);
     void drainDeferredSwaps();
     void setStreamMaxFPS(unsigned int max_fps);
     void createSwapchain();
@@ -284,6 +318,10 @@ private:
     const struct pl_filter_config *effectiveFrameMixerConfig(const struct pl_render_params *render_params = nullptr) const;
     bool effectiveFrameMixerEnabled(const struct pl_render_params *render_params = nullptr) const;
     bool configuredFrameMixerEnabledForScheduling() const;
+    void applyWin32WindowResizable(bool resizable);
+    void showStreamMouseHud();
+    void resetStreamMouseHudState(bool restore_cursor = false);
+    void syncFullScreenState();
     bool has_video = false;
     struct pl_queue_params qparams;
     struct pl_frame_mix frame_mix;
@@ -298,6 +336,8 @@ private:
     bool bypass_frame_queue = true;
     QMutex direct_frame_mutex;
     AVFrame *direct_pending_frame = nullptr;
+    qint64 direct_pending_delivery_us = 0;
+    QAtomicInteger<qint64> last_queued_delivery_us{0};
     struct pl_frame direct_frame = {};
     QAtomicInteger<int> direct_frame_reset = 0;
     uint64_t ts_start = 0;
@@ -323,6 +363,15 @@ private:
     int dropped_frames = 0;
     bool is_window_adjustable = false;
     bool is_stream_window_adjustable = false;
+    bool last_fullscreen_state = false;
+    bool hub_size_locked = false;
+    bool stream_mouse_hud_visible = false;
+    bool stream_mouse_hud_hovered = false;
+    bool stream_mouse_hud_pressed = false;
+    QRectF stream_mouse_hud_rect;
+    QPointF last_stream_mouse_pos;
+    bool has_last_stream_mouse_pos = false;
+    QTimer *stream_mouse_hud_timer = nullptr;
     QAtomicInteger<int> dropped_frames_current = 0;
     bool going_full = false;
     VideoMode video_mode = VideoMode::Normal;
@@ -407,6 +456,9 @@ private:
     QAtomicInteger<quint64> placebo_reset_throttle_generation = 0;
     QAtomicInteger<int> render_active = 0;
     QAtomicInteger<int> deferred_present_in_flight = 0;
+    QAtomicInteger<int> deferred_present_missed_render = 0;
+    QAtomicInteger<int> shutting_down = 0;
+    QAtomicInteger<int> cached_present_mode{-1};
     QAtomicInteger<int> startup_video_visible_pending = 0;
     QAtomicInteger<int> startup_first_real_frame_queued_pending_visibility = 0;
     QAtomicInteger<int> loading_transition_complete = 0;

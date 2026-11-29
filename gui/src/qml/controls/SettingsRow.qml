@@ -21,8 +21,8 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.topMargin: rowRoot.showDivider ? 14 : 4
-        Layout.bottomMargin: 14
+        Layout.topMargin: rowRoot.showDivider ? 10 : 2
+        Layout.bottomMargin: 10
         spacing: 20
 
         ColumnLayout {

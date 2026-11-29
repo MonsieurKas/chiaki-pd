@@ -83,7 +83,7 @@ Item {
             left: parent.left
             right: parent.right
         }
-        height: 64
+        height: 56
 
         background: Rectangle {
             color: "#E8080C16"
@@ -105,7 +105,7 @@ Item {
 
             Button {
                 id: backButton
-                Layout.preferredHeight: 38
+                Layout.preferredHeight: 36
                 Layout.preferredWidth: 96
                 flat: true
                 text: "❮  " + qsTr("Back")
@@ -137,7 +137,7 @@ Item {
 
             Button {
                 id: okButton
-                Layout.preferredHeight: 38
+                Layout.preferredHeight: 36
                 flat: true
                 leftPadding: 16
                 rightPadding: 16

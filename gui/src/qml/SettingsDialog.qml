@@ -166,6 +166,23 @@ DialogView {
     }
 
     Item {
+        component SettingsScrollBar: ScrollBar {
+            id: sbControl
+            policy: ScrollBar.AlwaysOn
+            interactive: true
+            implicitWidth: 10
+            padding: 2
+            background: Rectangle {
+                radius: 5
+                color: "#0AFFFFFF"
+            }
+            contentItem: Rectangle {
+                implicitWidth: 6
+                radius: 4
+                color: sbControl.pressed ? "#CC38BDF8" : (sbControl.hovered ? "#9938BDF8" : "#5594A3B8")
+            }
+        }
+
         RowLayout {
             anchors.fill: parent
             spacing: 0
@@ -174,7 +191,7 @@ DialogView {
             Rectangle {
                 id: sidebar
                 Layout.fillHeight: true
-                Layout.preferredWidth: 252
+                Layout.preferredWidth: 236
                 color: "#E6070A13"
 
                 Rectangle {
@@ -190,16 +207,16 @@ DialogView {
                 ColumnLayout {
                     anchors {
                         fill: parent
-                        topMargin: 22
-                        bottomMargin: 18
+                        topMargin: 16
+                        bottomMargin: 14
                         leftMargin: 14
                         rightMargin: 14
                     }
-                    spacing: 4
+                    spacing: 3
 
                     component NavSectionLabel: Label {
                         Layout.leftMargin: 12
-                        Layout.topMargin: 14
+                        Layout.topMargin: 10
                         Layout.bottomMargin: 4
                         font.pixelSize: 10
                         font.bold: true
@@ -214,7 +231,7 @@ DialogView {
                         readonly property bool active: dialog.currentTab === tabIndex
 
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 42
+                        Layout.preferredHeight: 38
                         radius: 11
                         color: active ? "#1F0EA5E9" : (navMouse.containsMouse ? "#0EFFFFFF" : "transparent")
                         border.width: active ? 1 : 0
@@ -356,8 +373,7 @@ DialogView {
                     contentWidth: width
                     contentHeight: generalContainer.implicitHeight + 56
                     flickableDirection: Flickable.AutoFlickIfNeeded
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AsNeeded
+                    ScrollBar.vertical: SettingsScrollBar {
                         visible: generalFlick.contentHeight > generalFlick.height
                     }
 
@@ -371,10 +387,10 @@ DialogView {
                             anchors {
                                 top: parent.top
                                 horizontalCenter: parent.horizontalCenter
-                                topMargin: 28
+                                topMargin: 20
                             }
-                            width: Math.min(parent.width - 64, 820)
-                            spacing: 18
+                            width: Math.min(parent.width - 56, 860)
+                            spacing: 14
 
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -543,7 +559,10 @@ DialogView {
                                     C.Button {
                                         id: openButton
                                         text: qsTr("Open Folder")
-                                        onClicked: Qt.openUrlExternally("file://" + Chiaki.settings.logDirectory)
+                                        onClicked: {
+                                            const dir = Chiaki.settings.logDirectory.replace(/\\/g, "/");
+                                            Qt.openUrlExternally(dir.startsWith("/") ? ("file://" + dir) : ("file:///" + dir));
+                                        }
                                     }
                                 }
                             }
@@ -561,8 +580,7 @@ DialogView {
                     contentWidth: width
                     contentHeight: videoContainer.implicitHeight + 56
                     flickableDirection: Flickable.AutoFlickIfNeeded
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AsNeeded
+                    ScrollBar.vertical: SettingsScrollBar {
                         visible: videoFlick.contentHeight > videoFlick.height
                     }
 
@@ -576,10 +594,10 @@ DialogView {
                             anchors {
                                 top: parent.top
                                 horizontalCenter: parent.horizontalCenter
-                                topMargin: 28
+                                topMargin: 20
                             }
-                            width: Math.min(parent.width - 64, 820)
-                            spacing: 18
+                            width: Math.min(parent.width - 56, 860)
+                            spacing: 14
 
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -707,6 +725,7 @@ DialogView {
                                     C.ComboBox {
                                         id: windowTypeCombo
                                         Layout.preferredWidth: 320
+                                        popup.x: width - popup.width
                                         popup.width: 440
                                         model: [qsTr("Stream Resolution"), qsTr("Custom Resolution"), qsTr("Adjust Resolution Manually"), qsTr("Fullscreen"), qsTr("Zoom [adjust zoom using slider in stream menu]"), qsTr("Stretch")]
                                         currentIndex: Chiaki.settings.windowType
@@ -812,11 +831,21 @@ DialogView {
                             }
 
                             C.SettingsCard {
+                                id: advancedRenderingCard
                                 title: qsTr("Advanced Rendering & Decoder")
                                 subtitle: qsTr("Hardware video decoder, graphics backend, and frame pacing")
                                 badgeText: qsTr("Advanced")
                                 collapsible: true
                                 expanded: false
+                                onExpandedChanged: {
+                                    if (expanded) {
+                                        Qt.callLater(function() {
+                                            const maxY = Math.max(0, videoFlick.contentHeight - videoFlick.height);
+                                            if (maxY > 0)
+                                                videoFlick.contentY = Math.min(maxY, advancedRenderingCard.mapToItem(videoFlick.contentItem, 0, 0).y - 20);
+                                        });
+                                    }
+                                }
 
                                 C.SettingsRow {
                                     showDivider: false
@@ -961,10 +990,9 @@ DialogView {
                     }
                     clip: true
                     contentWidth: Math.max(width, streamGrid.width)
-                    contentHeight: streamGrid.height
+                    contentHeight: streamGrid.height + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AlwaysOn
+                    ScrollBar.vertical: SettingsScrollBar {
                         visible: streamFlick.contentHeight > streamFlick.height
                     }
                     GridLayout {
@@ -1448,11 +1476,10 @@ DialogView {
                     }
                     clip: true
                     contentWidth: Math.max(width, audiowifigrid.width)
-                    contentHeight: audiowifigrid.height
+                    contentHeight: audiowifigrid.height + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
-                    ScrollBar.vertical: ScrollBar {
+                    ScrollBar.vertical: SettingsScrollBar {
                         id: audiowifiScrollbar
-                        policy: ScrollBar.AlwaysOn
                         visible: audiowifiFlick.contentHeight > audiowifiFlick.height
                     }
                     GridLayout {
@@ -1475,7 +1502,7 @@ DialogView {
                             id: audioOutDevice
                             Layout.preferredWidth: 400
                             popup.x: (width - popup.width) / 2
-                            popup.width: 700
+                            popup.width: Math.min(680, audiowifiFlick.width - 48)
                             popup.font.pixelSize: 16
                             firstInFocusChain: true
                             model: [qsTr("Auto")].concat(Chiaki.settings.availableAudioOutDevices)
@@ -1499,7 +1526,7 @@ DialogView {
                             id: audioInDevice
                             Layout.preferredWidth: 400
                             popup.x: (width - popup.width) / 2
-                            popup.width: 700
+                            popup.width: Math.min(680, audiowifiFlick.width - 48)
                             popup.font.pixelSize: 16
                             model: [qsTr("Auto")].concat(Chiaki.settings.availableAudioInDevices)
                             currentIndex: Math.max(0, model.indexOf(Chiaki.settings.audioInDevice))
@@ -1803,10 +1830,9 @@ DialogView {
                     }
                     clip: true
                     contentWidth: Math.max(width, consolesLayout.width)
-                    contentHeight: consolesLayout.height
+                    contentHeight: consolesLayout.height + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AlwaysOn
+                    ScrollBar.vertical: SettingsScrollBar {
                         visible: consolesFlick.contentHeight > consolesFlick.height
                     }
                     ColumnLayout {
@@ -1854,7 +1880,7 @@ DialogView {
                                 consolesView.contentHeight = consolesView.count * 80 + consolesView.anchors.topMargin;
                             }
                             keyNavigationEnabled: false
-                            width: 700
+                            width: Math.min(700, consolesFlick.width - 48)
                             ScrollBar.vertical: ScrollBar {
                                 id: consolesScrollbar
                                 policy: ScrollBar.AlwaysOn
@@ -2047,7 +2073,7 @@ DialogView {
                                 hiddenConsolesView.contentHeight = hiddenConsolesView.count * 80 + hiddenConsolesView.anchors.topMargin;
                             }
                             clip: true
-                            width: 500
+                            width: Math.min(500, consolesFlick.width - 48)
                             ScrollBar.vertical: ScrollBar {
                                 id: hiddenConsolesScrollbar
                                 policy: ScrollBar.AlwaysOn
@@ -2160,7 +2186,7 @@ DialogView {
                     }
                     clip: true
                     contentWidth: Math.max(width, keysGrid.width)
-                    contentHeight: keysGrid.height
+                    contentHeight: keysGrid.height + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
                     function ensureItemVisible(item) {
                         if (!item)
@@ -2172,8 +2198,7 @@ DialogView {
                         else if (bottom > contentY + height)
                             contentY = bottom - height;
                     }
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AlwaysOn
+                    ScrollBar.vertical: SettingsScrollBar {
                         visible: keysFlick.contentHeight > keysFlick.height
                     }
                     GridLayout {
@@ -2534,11 +2559,10 @@ DialogView {
                     }
                     clip: true
                     contentWidth: Math.max(width, controllersLayout.width)
-                    contentHeight: controllersLayout.height
+                    contentHeight: controllersLayout.height + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
-                    ScrollBar.vertical: ScrollBar {
+                    ScrollBar.vertical: SettingsScrollBar {
                         id: controllersScrollbar
-                        policy: ScrollBar.AlwaysOn
                         visible: controllersFlick.contentHeight > controllersFlick.height
                     }
                     ColumnLayout {
@@ -2883,10 +2907,9 @@ DialogView {
                     }
                     clip: true
                     contentWidth: Math.max(width, remoteGrid.width)
-                    contentHeight: remoteGrid.y + remoteGrid.height
+                    contentHeight: remoteGrid.y + remoteGrid.height + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AlwaysOn
+                    ScrollBar.vertical: SettingsScrollBar {
                         visible: remoteFlick.contentHeight > remoteFlick.height
                     }
                     GridLayout {
@@ -3058,10 +3081,9 @@ DialogView {
                     }
                     clip: true
                     contentWidth: Math.max(width, configGrid.width)
-                    contentHeight: configGrid.y + configGrid.height
+                    contentHeight: configGrid.y + configGrid.height + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
-                    ScrollBar.vertical: ScrollBar {
-                        policy: ScrollBar.AlwaysOn
+                    ScrollBar.vertical: SettingsScrollBar {
                         visible: configFlick.contentHeight > configFlick.height
                     }
                     GridLayout {

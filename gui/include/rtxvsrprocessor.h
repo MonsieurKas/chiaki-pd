@@ -7,7 +7,9 @@
 
 #include <cstdint>
 #include <d3d11.h>
+#include <d3d11_1.h>
 #include <dxgi1_2.h>
+#include <dxgicommon.h>
 
 extern "C" {
 #include <libavutil/frame.h>
@@ -57,6 +59,7 @@ private:
 	ID3D11DeviceContext *context_ = nullptr;
 	ID3D11VideoDevice *video_device_ = nullptr;
 	ID3D11VideoContext *video_context_ = nullptr;
+	ID3D11VideoContext1 *video_context1_ = nullptr;
 	bool owns_device_ = false;
 
 	ID3D11VideoProcessorEnumerator *vp_enum_ = nullptr;

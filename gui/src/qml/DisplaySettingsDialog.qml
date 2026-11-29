@@ -18,42 +18,54 @@ DialogView {
 
     Item {
         // Stream Display Settings
-        GridLayout {
-            id: displayGrid
-            anchors {
-                top: parent.top
-                horizontalCenter: parent.horizontalCenter
-                topMargin: 20
-            }
-            columns: 3
-            rowSpacing: 10
-            columnSpacing: 20
-
-            Label {
-                Layout.alignment: Qt.AlignRight
-                text: qsTr("Target Primaries:")
+        Flickable {
+            id: displayFlick
+            anchors.fill: parent
+            clip: true
+            contentWidth: width
+            contentHeight: displayGrid.implicitHeight + 48
+            flickableDirection: Flickable.AutoFlickIfNeeded
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AlwaysOn
+                visible: displayFlick.contentHeight > displayFlick.height
             }
 
-            C.ComboBox {
-                firstInFocusChain: true
-                Layout.preferredWidth: 600
-                model: [qsTr("Auto"), qsTr("ITU-R Rec. BT.601 NTSC (Standard Gamut)"), qsTr("ITU-R Rec. BT.601 PAL (Standard Gamut)"), qsTr("ITU-R Rec. BT.709 (Standard Gamut)"), qsTr("ITU-R Rec. BT.470 M (Standard Gamut)"), qsTr("EBU Tech. 3213-E (Standard Gamut)"), qsTr("ITU-R Rec. BT.2020 (Wide Gamut)"), qsTr("Apple RGB (Wide Gamut)"), qsTr("Adobe RGB (Wide Gamut)"), qsTr("ProPhoto RGB (Wide Gamut)"), qsTr("CIE 1931 RGB primaries (Wide Gamut)"), qsTr("DCI-P3 (Wide Gamut)"), qsTr("DCI-P3 with D65 white point (Wide Gamut)"), qsTr("Panasonic V-Gamut (Wide Gamut)"), qsTr("Sony S-Gamut (Wide Gamut)"), qsTr("Traditional film primaries with Illuminant C (Wide Gamut)"), qsTr("ACES Primaries #0 (Wide Gamut)"), qsTr("ACES Primaries #1 (Wide Gamut)")]
-                currentIndex: Chiaki.settings.displayTargetPrim
-                onActivated: index => Chiaki.settings.displayTargetPrim = index
-            }
+            GridLayout {
+                id: displayGrid
+                anchors {
+                    top: parent.top
+                    horizontalCenter: parent.horizontalCenter
+                    topMargin: 20
+                }
+                columns: 3
+                rowSpacing: 10
+                columnSpacing: 20
 
-            Label {
-                Layout.alignment: Qt.AlignRight
-                text: qsTr("(Auto)")
-            }
+                Label {
+                    Layout.alignment: Qt.AlignRight
+                    text: qsTr("Target Primaries:")
+                }
 
-            Label {
-                Layout.alignment: Qt.AlignRight
-                text: qsTr("Target Transfer Characteristics:")
-            }
+                C.ComboBox {
+                    firstInFocusChain: true
+                    Layout.preferredWidth: Math.min(540, Math.max(320, dialog.width - 420))
+                    model: [qsTr("Auto"), qsTr("ITU-R Rec. BT.601 NTSC (Standard Gamut)"), qsTr("ITU-R Rec. BT.601 PAL (Standard Gamut)"), qsTr("ITU-R Rec. BT.709 (Standard Gamut)"), qsTr("ITU-R Rec. BT.470 M (Standard Gamut)"), qsTr("EBU Tech. 3213-E (Standard Gamut)"), qsTr("ITU-R Rec. BT.2020 (Wide Gamut)"), qsTr("Apple RGB (Wide Gamut)"), qsTr("Adobe RGB (Wide Gamut)"), qsTr("ProPhoto RGB (Wide Gamut)"), qsTr("CIE 1931 RGB primaries (Wide Gamut)"), qsTr("DCI-P3 (Wide Gamut)"), qsTr("DCI-P3 with D65 white point (Wide Gamut)"), qsTr("Panasonic V-Gamut (Wide Gamut)"), qsTr("Sony S-Gamut (Wide Gamut)"), qsTr("Traditional film primaries with Illuminant C (Wide Gamut)"), qsTr("ACES Primaries #0 (Wide Gamut)"), qsTr("ACES Primaries #1 (Wide Gamut)")]
+                    currentIndex: Chiaki.settings.displayTargetPrim
+                    onActivated: index => Chiaki.settings.displayTargetPrim = index
+                }
 
-            C.ComboBox {
-                Layout.preferredWidth: 600
+                Label {
+                    Layout.alignment: Qt.AlignRight
+                    text: qsTr("(Auto)")
+                }
+
+                Label {
+                    Layout.alignment: Qt.AlignRight
+                    text: qsTr("Target Transfer Characteristics:")
+                }
+
+                C.ComboBox {
+                    Layout.preferredWidth: Math.min(540, Math.max(320, dialog.width - 420))
                 model: [qsTr("Auto"), qsTr("ITU-R Rec. BT.1886 (SDR)"), qsTr("IEC 61966-2-4 sRGB (SDR)"), qsTr("Linear light content (SDR)"), qsTr("IPure power gamma 1.8 (SDR)"), qsTr("Pure power gamma 2.0 (SDR)"), qsTr("Pure power gamma 2.2 (SDR)"), qsTr("Pure power gamma 2.4 (SDR)"), qsTr("Pure power gamma 2.6 (SDR)"), qsTr("Pure power gamma 2.8 (SDR)"), qsTr("ProPhoto RGB (SDR)"), qsTr("Digital Cinema Distribution Master (SDR)"), qsTr("ITU-R BT.2100 PQ / SMPTE ST2048 (HDR)"), qsTr("ITU-R BT.2100 HLG / ARIB STD-B67 (HDR)"), qsTr("Panasonic V-Log (HDR)"), qsTr("Sony S-Log1 (HDR)"), qsTr("Sony S-Log2 (HDR)")]
                 currentIndex: Chiaki.settings.displayTargetTrc
                 onActivated: index => Chiaki.settings.displayTargetTrc = index
@@ -184,10 +196,11 @@ DialogView {
                 lastInFocusChain: true
             }
 
-            Label {
-                Layout.alignment: Qt.AlignRight
-                visible: targetContrastChoice.currentIndex == 2
-                text: qsTr("(1000)")
+                Label {
+                    Layout.alignment: Qt.AlignRight
+                    visible: targetContrastChoice.currentIndex == 2
+                    text: qsTr("(1000)")
+                }
             }
         }
     }

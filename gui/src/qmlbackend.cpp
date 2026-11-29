@@ -823,13 +823,8 @@ void QmlBackend::setConnectState(PsnConnectState connect_state)
     psn_connect_state = connect_state;
     if(connect_state == PsnConnectState::ConnectFailed)
     {
-        if(!this->settings->GetGeometry().isEmpty())
-        {
-            window->setGeometry(this->settings->GetGeometry());
-            window->normalTime();
-        }
-        else
-            window->showMaximized();
+        if (window)
+            window->applyHubFixedWindowSize();
     }
     emit connectStateChanged();
 }
@@ -1189,6 +1184,10 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         return;
     }
 
+    chiaki_log_mutex.lock();
+    chiaki_log_ctx = session->GetChiakiLog();
+    chiaki_log_mutex.unlock();
+
     {
         PerfLogger::SessionConfig perf_cfg;
         perf_cfg.host = session_info.host;
@@ -1201,6 +1200,12 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         perf_cfg.hw_decoder = session_info.hw_decoder;
         perf_cfg.zero_copy = !disable_zero_copy;
         perf_cfg.renderer = use_opengl_renderer ? QStringLiteral("OpenGL") : QStringLiteral("Vulkan");
+        perf_cfg.gpu = window ? window->gpuName() : QString();
+        perf_cfg.present_mode = window ? window->presentModeName() : QString();
+        perf_cfg.display_hz = window ? window->displayRefreshRate() : 0.0;
+        perf_cfg.direct_mapping = window ? window->isDirectFrameMapping() : settings->GetDirectFrameMapping();
+        perf_cfg.deferred_swap = settings->GetVulkanDeferredSwap();
+        perf_cfg.audio_buffer_bytes = static_cast<int>(settings->GetAudioBufferSize());
         switch (settings->GetPlaceboUpscaler()) {
         case PlaceboUpscaler::FSR: perf_cfg.upscaler = QStringLiteral("FSR"); break;
         case PlaceboUpscaler::FSRCNNX8: perf_cfg.upscaler = QStringLiteral("FSRCNNX8"); break;
@@ -1241,8 +1246,14 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
             return;
         }
         const qint64 prepare_end_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+        const qint64 prep_us = prepare_end_us >= prepare_begin_us ? (prepare_end_us - prepare_begin_us) : 0;
+        const qint64 dec_us = (frame.sample_recv_us > 0 && frame.decode_done_us >= frame.sample_recv_us)
+            ? static_cast<qint64>(frame.decode_done_us - frame.sample_recv_us)
+            : 0;
         PerfLogger::instance().recordDecodedFrame(
-            prepare_end_us >= prepare_begin_us ? (prepare_end_us - prepare_begin_us) : 0,
+            prep_us,
+            dec_us,
+            static_cast<qint64>(frame.sample_dt_us),
             frame.frame->width,
             frame.frame->height,
             frames_lost);
@@ -1256,11 +1267,15 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
             frame.recovered = true;
         }
 
-        const qint64 delivery_us = static_cast<qint64>(chiaki_time_now_monotonic_us());
+        const qint64 frame_origin_us = frame.sample_recv_us > 0
+            ? static_cast<qint64>(frame.sample_recv_us)
+            : prepare_begin_us;
         QmlMainWindow *target_window = window;
-        QMetaObject::invokeMethod(target_window, [target_window, frame, frames_lost, delivery_us]() mutable {
-            target_window->presentFrame(frame, frames_lost, delivery_us);
-        });
+        if (!target_window->tryPresentFrameDirect(frame, frames_lost, frame_origin_us)) {
+            QMetaObject::invokeMethod(target_window, [target_window, frame, frames_lost, frame_origin_us]() mutable {
+                target_window->presentFrame(frame, frames_lost, frame_origin_us);
+            });
+        }
     });
 
     StreamSession *session_for_connections = session;
@@ -1330,9 +1345,6 @@ void QmlBackend::createSession(const StreamSessionConnectInfo &connect_info)
         if (session_for_connections->IsConnected())
             setDiscoveryEnabled(false);
     });
-    chiaki_log_mutex.lock();
-    chiaki_log_ctx = session->GetChiakiLog();
-    chiaki_log_mutex.unlock();
 
     if(connect_info.duid.isEmpty())
     {
@@ -2500,6 +2512,8 @@ void QmlBackend::applyStartupWindowSizing()
     const auto &connect_info = session_info;
     if (window->windowState() == Qt::WindowFullScreen)
         return;
+
+    window->unlockStreamWindowSize();
 
     if(settings->GetWindowType() == WindowType::CustomResolution)
     {

@@ -287,8 +287,8 @@ Item {
         id: placeboSettingsRect
         opacity: 0.0
         visible: opacity && !useSeparateStreamSettingsWindows
-        height: 650
-        width: 1200
+        height: Math.min(parent.height - 40, 650)
+        width: Math.min(parent.width - 48, 1200)
         anchors.top: parent.top
         anchors.topMargin: 20
         anchors.horizontalCenter: parent.horizontalCenter
@@ -309,8 +309,8 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 20
         anchors.horizontalCenter: parent.horizontalCenter
-        height: 500
-        width: 1200
+        height: Math.min(parent.height - 40, 500)
+        width: Math.min(parent.width - 48, 1200)
         radius: 18
         clip: true
         visible: opacity && !useSeparateStreamSettingsWindows
@@ -329,8 +329,8 @@ Item {
         anchors.topMargin: 20
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: 0.0
-        height: 600
-        width: 1200
+        height: Math.min(parent.height - 40, 600)
+        width: Math.min(parent.width - 48, 1200)
         radius: 18
         clip: true
         visible: opacity && !useSeparateStreamSettingsWindows
