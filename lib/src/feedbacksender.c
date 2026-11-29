@@ -5,7 +5,7 @@
 
 #include <string.h>
 
-#define FEEDBACK_STATE_TIMEOUT_MIN_MS 8 // minimum time to wait between sending 2 packets
+#define FEEDBACK_STATE_TIMEOUT_MIN_MS 4 // minimum time to wait between sending 2 continuous state packets
 #define FEEDBACK_STATE_TIMEOUT_MAX_MS 200 // maximum time to wait between sending 2 packets
 
 #define FEEDBACK_HISTORY_BUFFER_SIZE 0x10
@@ -55,6 +55,7 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_feedback_sender_init(ChiakiFeedbackSender *
 	feedback_sender->history_last_seq_num = 0;
 	feedback_sender->history_last_sent_ms = 0;
 	feedback_sender->history_tail_resends = FEEDBACK_HISTORY_TAIL_COUNT;
+	feedback_sender->last_feedback_state_ms = 0;
 	ChiakiErrorCode err = chiaki_feedback_history_buffer_init(&feedback_sender->history_buf, FEEDBACK_HISTORY_BUFFER_SIZE);
 	if(err != CHIAKI_ERR_SUCCESS)
 		return err;
@@ -237,8 +238,15 @@ static void feedback_sender_record_history(ChiakiFeedbackSender *feedback_sender
 static bool state_cond_check(void *user)
 {
 	ChiakiFeedbackSender *feedback_sender = user;
-	return feedback_sender->should_stop
-		|| feedback_sender->controller_state_changed;
+	if(feedback_sender->should_stop || feedback_sender->history_packet_len > 0)
+		return true;
+	if(feedback_sender->controller_state_changed)
+	{
+		uint64_t now_ms = chiaki_time_now_monotonic_ms();
+		if(now_ms - feedback_sender->last_feedback_state_ms >= FEEDBACK_STATE_TIMEOUT_MIN_MS)
+			return true;
+	}
+	return false;
 }
 
 static void *feedback_sender_thread_func(void *user)
@@ -250,15 +258,23 @@ static void *feedback_sender_thread_func(void *user)
 	if(err != CHIAKI_ERR_SUCCESS)
 		return NULL;
 
-	uint64_t last_feedback_state_ms = chiaki_time_now_monotonic_ms();
+	feedback_sender->last_feedback_state_ms = chiaki_time_now_monotonic_ms();
 	while(true)
 	{
 		if(feedback_sender->history_packet_len == 0)
 		{
 			uint64_t now_ms = chiaki_time_now_monotonic_ms();
 			uint64_t next_timeout = FEEDBACK_STATE_TIMEOUT_MAX_MS;
-			if(now_ms - last_feedback_state_ms < FEEDBACK_STATE_TIMEOUT_MAX_MS)
-				next_timeout = FEEDBACK_STATE_TIMEOUT_MAX_MS - (now_ms - last_feedback_state_ms);
+			if(now_ms - feedback_sender->last_feedback_state_ms < FEEDBACK_STATE_TIMEOUT_MAX_MS)
+				next_timeout = FEEDBACK_STATE_TIMEOUT_MAX_MS - (now_ms - feedback_sender->last_feedback_state_ms);
+			if(feedback_sender->controller_state_changed)
+			{
+				uint64_t elapsed_ms = now_ms - feedback_sender->last_feedback_state_ms;
+				if(elapsed_ms >= FEEDBACK_STATE_TIMEOUT_MIN_MS)
+					next_timeout = 0;
+				else if(FEEDBACK_STATE_TIMEOUT_MIN_MS - elapsed_ms < next_timeout)
+					next_timeout = FEEDBACK_STATE_TIMEOUT_MIN_MS - elapsed_ms;
+			}
 			// wake up in time for the next tail resend of the last history packet
 			if(feedback_sender->history_tail_resends < FEEDBACK_HISTORY_TAIL_COUNT)
 			{
@@ -268,7 +284,10 @@ static void *feedback_sender_thread_func(void *user)
 					next_timeout = until_due;
 			}
 
-			err = chiaki_cond_timedwait_pred(&feedback_sender->state_cond, &feedback_sender->state_mutex, next_timeout, state_cond_check, feedback_sender);
+			if(next_timeout > 0)
+				err = chiaki_cond_timedwait_pred(&feedback_sender->state_cond, &feedback_sender->state_mutex, next_timeout, state_cond_check, feedback_sender);
+			else
+				err = CHIAKI_ERR_SUCCESS;
 			if(err != CHIAKI_ERR_SUCCESS && err != CHIAKI_ERR_TIMEOUT)
 				break;
 		}
@@ -281,7 +300,7 @@ static void *feedback_sender_thread_func(void *user)
 			break;
 
 		uint64_t now_ms = chiaki_time_now_monotonic_ms();
-		bool send_feedback_state = now_ms - last_feedback_state_ms >= FEEDBACK_STATE_TIMEOUT_MAX_MS;
+		bool send_feedback_state = now_ms - feedback_sender->last_feedback_state_ms >= FEEDBACK_STATE_TIMEOUT_MAX_MS;
 		ChiakiControllerState state_now = feedback_sender->controller_state;
 		bool send_feedback_history = false;
 		uint8_t history_buf[CHIAKI_FEEDBACK_HISTORY_PACKET_BUF_SIZE];
@@ -289,16 +308,16 @@ static void *feedback_sender_thread_func(void *user)
 		uint8_t history_event_count = 0;
 		ChiakiSeqNum16 history_packet_seq_num = 0;
 
-		if(feedback_sender->controller_state_changed)
+		if(feedback_sender->controller_state_changed
+			&& now_ms - feedback_sender->last_feedback_state_ms >= FEEDBACK_STATE_TIMEOUT_MIN_MS)
 		{
-			// TODO: FEEDBACK_STATE_TIMEOUT_MIN_MS
 			feedback_sender->controller_state_changed = false;
 			send_feedback_state = true;
 
 			// don't need to send feedback state if nothing relevant changed
 			if(controller_state_equals_for_feedback_state(&state_now, &feedback_sender->controller_state_prev))
 				send_feedback_state = false;
-		} // else: timeout
+		} // else: timeout or waiting for min state interval
 
 		if(feedback_sender->history_packet_len > 0)
 		{
@@ -345,7 +364,7 @@ static void *feedback_sender_thread_func(void *user)
 		if(send_feedback_state)
 		{
 			feedback_sender->controller_state_prev = state_now;
-			last_feedback_state_ms = chiaki_time_now_monotonic_ms();
+			feedback_sender->last_feedback_state_ms = chiaki_time_now_monotonic_ms();
 		}
 	}
 

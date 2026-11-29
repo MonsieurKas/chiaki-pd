@@ -79,6 +79,7 @@ class Controller : public QObject
 
 #ifdef CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER
 		void UpdateState(SDL_Event event);
+		void FlushStateChanged();
 		void SetDualSenseRumble(uint8_t left, uint8_t right);
 		bool HandleButtonEvent(SDL_ControllerButtonEvent event);
 		bool HandleAxisEvent(SDL_ControllerAxisEvent event);
@@ -93,6 +94,7 @@ class Controller : public QObject
 		int id;
 		ChiakiOrientationTracker orientation_tracker;
 		ChiakiControllerState state;
+		bool state_dirty;
 		bool updating_mapping_button;
 		bool enable_analog_stick_mapping;
 		bool is_dualsense;

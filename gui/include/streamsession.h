@@ -254,6 +254,9 @@ class StreamSession : public QObject
 		SDL_AudioDeviceID audio_out;
 		SDL_AudioDeviceID audio_in;
 		size_t audio_out_sample_size;
+		unsigned int audio_out_channels = 2;
+		unsigned int audio_out_rate = 48000;
+		bool audio_out_drift_trimming = false;
 		QMutex audio_out_ring_mutex;
 		QByteArray audio_out_ring_buf;
 		size_t audio_out_ring_read_pos = 0;
