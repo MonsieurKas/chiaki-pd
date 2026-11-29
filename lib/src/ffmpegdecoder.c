@@ -46,6 +46,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_ffmpeg_decoder_init(ChiakiFfmpegDecoder *de
 	decoder->synthetic_candidate_duration_us = decoder->synthetic_frame_duration_us;
 	decoder->synthetic_last_sample_time_us = 0;
 	decoder->synthetic_candidate_count = 0;
+	decoder->last_sample_recv_us = 0;
+	decoder->last_sample_dt_us = 0;
 
 	decoder->hw_device_ctx = hw_device_ctx ? av_buffer_ref(hw_device_ctx) : NULL;
 	decoder->hw_pix_fmt = AV_PIX_FMT_NONE;
@@ -100,6 +102,8 @@ CHIAKI_EXPORT ChiakiErrorCode chiaki_ffmpeg_decoder_init(ChiakiFfmpegDecoder *de
 			goto error_codec_context;
 		}
 		decoder->codec_context->hw_device_ctx = av_buffer_ref(decoder->hw_device_ctx);
+		decoder->codec_context->thread_count = 1;
+		decoder->codec_context->thread_type = 0;
 		CHIAKI_LOGI(log, "Using hardware decoder \"%s\" with pix_fmt=%s", hw_decoder_name, av_get_pix_fmt_name(decoder->hw_pix_fmt));
 	}
 
@@ -149,8 +153,13 @@ CHIAKI_EXPORT void chiaki_ffmpeg_decoder_fini(ChiakiFfmpegDecoder *decoder)
 CHIAKI_EXPORT bool chiaki_ffmpeg_decoder_video_sample_cb(uint8_t *buf, size_t buf_size, int32_t frames_lost, bool frame_recovered, void *user)
 {
 	ChiakiFfmpegDecoder *decoder = user;
+	const uint64_t sample_recv_us = chiaki_time_now_monotonic_us();
 
 	chiaki_mutex_lock(&decoder->mutex);
+	decoder->last_sample_dt_us = (decoder->last_sample_recv_us > 0 && sample_recv_us >= decoder->last_sample_recv_us)
+		? (sample_recv_us - decoder->last_sample_recv_us)
+		: 0;
+	decoder->last_sample_recv_us = sample_recv_us;
 	decoder->frames_lost += frames_lost;
 	decoder->frame_recovered = frame_recovered;
 	if(decoder->synthetic_last_sample_time_us)
@@ -272,6 +281,7 @@ CHIAKI_EXPORT ChiakiFfmpegFrame chiaki_ffmpeg_decoder_pull_frame(ChiakiFfmpegDec
 		if(frame_last)
 		{
 			av_frame_unref(frame_last);
+			decoder->frames_lost++;
 			next_frame = frame_last;
 		}
 		else
@@ -304,6 +314,8 @@ CHIAKI_EXPORT ChiakiFfmpegFrame chiaki_ffmpeg_decoder_pull_frame(ChiakiFfmpegDec
 	AVRational pkt_timebase = decoder->codec_context->pkt_timebase;
 	AVRational ctx_timebase = decoder->codec_context->time_base;
 	AVRational framerate = decoder->codec_context->framerate;
+	uint64_t sample_recv_us = decoder->last_sample_recv_us;
+	uint64_t sample_dt_us = decoder->last_sample_dt_us;
 	chiaki_mutex_unlock(&decoder->mutex);
 
 	ChiakiFfmpegFrame frame_plus_stats = {};
@@ -320,6 +332,9 @@ CHIAKI_EXPORT ChiakiFfmpegFrame chiaki_ffmpeg_decoder_pull_frame(ChiakiFfmpegDec
 			&frame_plus_stats.duration);
 		if(frame->duration <= 0)
 			frame_plus_stats.duration = synthetic_duration;
+		frame_plus_stats.sample_recv_us = sample_recv_us;
+		frame_plus_stats.sample_dt_us = sample_dt_us;
+		frame_plus_stats.decode_done_us = chiaki_time_now_monotonic_us();
 	}
 
 	return frame_plus_stats;

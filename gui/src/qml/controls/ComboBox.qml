@@ -92,6 +92,7 @@ ComboBox {
         }
     }
 
+    popup.margins: 12
     popup.padding: 4
     popup.background: Rectangle {
         radius: 12

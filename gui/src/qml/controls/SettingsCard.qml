@@ -13,7 +13,7 @@ Rectangle {
     default property alias contentData: bodyColumn.data
 
     Layout.fillWidth: true
-    implicitHeight: mainColumn.implicitHeight + 40
+    implicitHeight: mainColumn.implicitHeight + 32
     radius: 16
     color: "#E00D121F"
     border.width: 1
@@ -45,12 +45,12 @@ Rectangle {
             top: parent.top
             left: parent.left
             right: parent.right
-            topMargin: 20
-            bottomMargin: 20
-            leftMargin: 24
-            rightMargin: 24
+            topMargin: 16
+            bottomMargin: 16
+            leftMargin: 20
+            rightMargin: 20
         }
-        spacing: 14
+        spacing: 10
 
         Item {
             Layout.fillWidth: true

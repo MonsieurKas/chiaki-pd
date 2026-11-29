@@ -232,14 +232,14 @@ Pane {
         signal clicked()
 
         Layout.alignment: Qt.AlignHCenter
-        Layout.preferredWidth: 48
-        Layout.preferredHeight: 48
+        Layout.preferredWidth: 44
+        Layout.preferredHeight: 44
 
         Rectangle {
             width: 3
             height: 22
             radius: 2
-            x: -14
+            x: -12
             anchors.verticalCenter: parent.verticalCenter
             color: "#38BDF8"
             visible: railBtn.active
@@ -344,7 +344,7 @@ Pane {
         signal clicked()
 
         Layout.fillWidth: true
-        Layout.preferredHeight: 36
+        Layout.preferredHeight: 34
         radius: 10
         color: active ? "#2438BDF8" : (segMouse.containsMouse ? "#14FFFFFF" : "#08FFFFFF")
         border.width: 1
@@ -378,7 +378,7 @@ Pane {
             id: leftRail
             z: 20
             Layout.fillHeight: true
-            Layout.preferredWidth: 78
+            Layout.preferredWidth: 68
             color: "#E0070A13"
 
             Rectangle {
@@ -394,17 +394,17 @@ Pane {
             ColumnLayout {
                 anchors {
                     fill: parent
-                    topMargin: 22
-                    bottomMargin: 22
+                    topMargin: 16
+                    bottomMargin: 16
                 }
-                spacing: 12
+                spacing: 10
 
                 // Luminous Brand Emblem
                 Item {
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 48
-                    Layout.preferredHeight: 48
-                    Layout.bottomMargin: 12
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
+                    Layout.bottomMargin: 8
 
                     Rectangle {
                         anchors.fill: parent
@@ -517,11 +517,11 @@ Pane {
                     top: parent.top
                     bottom: parent.bottom
                     horizontalCenter: parent.horizontalCenter
-                    topMargin: 30
-                    bottomMargin: 24
+                    topMargin: 18
+                    bottomMargin: 16
                 }
-                width: Math.min(parent.width - 76, 1520)
-                spacing: 24
+                width: Math.min(parent.width - 56, 1520)
+                spacing: 14
 
                 // --------------------------------------------------------
                 // TOP HEADER BAR
@@ -535,7 +535,7 @@ Pane {
 
                         Label {
                             text: qsTr("REMOTE PLAY ENGINE")
-                            font.pixelSize: 11
+                            font.pixelSize: 10
                             font.bold: true
                             font.letterSpacing: 1.8
                             color: "#38BDF8"
@@ -543,7 +543,7 @@ Pane {
 
                         Label {
                             text: qsTr("PlayStation Hub")
-                            font.pixelSize: 30
+                            font.pixelSize: 26
                             font.bold: true
                             color: "#F8FAFC"
                         }
@@ -554,8 +554,8 @@ Pane {
                     // Live Controller Status Pill
                     Rectangle {
                         readonly property bool hasPad: Chiaki.controllers && Chiaki.controllers.length > 0
-                        radius: 18
-                        implicitHeight: 38
+                        radius: 17
+                        implicitHeight: 34
                         implicitWidth: padRow.implicitWidth + 26
                         color: hasPad ? "#1610B981" : "#0CFFFFFF"
                         border.width: 1
@@ -584,8 +584,8 @@ Pane {
 
                     // Donate (PayPal QR) Quick Pill
                     Rectangle {
-                        radius: 18
-                        implicitHeight: 38
+                        radius: 17
+                        implicitHeight: 34
                         implicitWidth: donatePillRow.implicitWidth + 26
                         color: donatePillMouse.containsMouse ? "#240EA5E9" : "#120EA5E9"
                         border.width: 1
@@ -625,8 +625,8 @@ Pane {
 
                     // All Settings Quick Pill
                     Rectangle {
-                        radius: 18
-                        implicitHeight: 38
+                        radius: 17
+                        implicitHeight: 34
                         implicitWidth: hdrSetRow.implicitWidth + 26
                         color: hdrSetMouse.containsMouse ? "#1AFFFFFF" : "#0DFFFFFF"
                         border.width: 1
@@ -663,25 +663,23 @@ Pane {
                     }
                 }
 
-                Item { Layout.fillHeight: true; Layout.maximumHeight: 28 }
-
                 // --------------------------------------------------------
                 // CENTERPIECE 2-COLUMN BENTO STAGE
                 // --------------------------------------------------------
                 RowLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: 360
-                    Layout.maximumHeight: 490
-                    spacing: 22
+                    Layout.minimumHeight: 340
+                    Layout.maximumHeight: 480
+                    spacing: 18
 
                     // LEFT 64%: HERO CONSOLE SHOWCASE CARD
                     Rectangle {
                         id: heroCard
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Layout.preferredWidth: 960
-                        radius: 26
+                        Layout.preferredWidth: 740
+                        radius: 22
                         clip: true
                         color: "#E00A0F1C"
                         border.width: 1
@@ -728,23 +726,23 @@ Pane {
                         RowLayout {
                             anchors {
                                 fill: parent
-                                leftMargin: 42
-                                rightMargin: 42
-                                topMargin: 34
-                                bottomMargin: 34
+                                leftMargin: 28
+                                rightMargin: 28
+                                topMargin: 22
+                                bottomMargin: 22
                             }
-                            spacing: 40
+                            spacing: 26
                             visible: hasVisibleHost
 
                             // Console Pedestal Visual
                             Item {
-                                Layout.preferredWidth: 256
+                                Layout.preferredWidth: 212
                                 Layout.fillHeight: true
 
                                 Rectangle {
-                                    width: 224
-                                    height: 224
-                                    radius: 112
+                                    width: 192
+                                    height: 192
+                                    radius: 96
                                     anchors.centerIn: parent
                                     anchors.verticalCenterOffset: -12
                                     color: "#09FFFFFF"
@@ -753,9 +751,9 @@ Pane {
                                 }
 
                                 Rectangle {
-                                    width: 172
-                                    height: 172
-                                    radius: 86
+                                    width: 148
+                                    height: 148
+                                    radius: 74
                                     anchors.centerIn: parent
                                     anchors.verticalCenterOffset: -12
                                     color: selectedIsStandby ? "#16F59E0B" : "#140EA5E9"
@@ -766,13 +764,13 @@ Pane {
                                 Image {
                                     anchors.centerIn: parent
                                     anchors.verticalCenterOffset: -14
-                                    width: 158
-                                    height: 142
+                                    width: 136
+                                    height: 122
                                     fillMode: Image.PreserveAspectFit
                                     source: selectedHost
                                         ? ("image://svg/console-ps" + (selectedHost.ps5 ? "5" : "4") + (selectedHost.state == "standby" ? "#light_standby" : "#light_on"))
                                         : ""
-                                    sourceSize: Qt.size(158, 142)
+                                    sourceSize: Qt.size(136, 122)
                                 }
 
                                 Rectangle {
@@ -835,7 +833,7 @@ Pane {
 
                                                 SequentialAnimation on opacity {
                                                     loops: Animation.Infinite
-                                                    running: hasVisibleHost
+                                                    running: consolePane.visible && hasVisibleHost
                                                     NumberAnimation { from: 1.0; to: 0.35; duration: 950; easing.type: Easing.InOutSine }
                                                     NumberAnimation { from: 0.35; to: 1.0; duration: 950; easing.type: Easing.InOutSine }
                                                 }
@@ -882,7 +880,7 @@ Pane {
                                 Label {
                                     Layout.fillWidth: true
                                     text: selectedHost ? (selectedHost.name ? selectedHost.name : (selectedHost.ps5 ? "PlayStation 5" : "PlayStation 4")) : ""
-                                    font.pixelSize: 42
+                                    font.pixelSize: 34
                                     font.bold: true
                                     color: "#F8FAFC"
                                     elide: Text.ElideRight
@@ -960,14 +958,15 @@ Pane {
                                 }
 
                                 // Action Buttons
-                                RowLayout {
-                                    Layout.topMargin: 10
-                                    spacing: 12
+                                Flow {
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 8
+                                    spacing: 10
 
                                     // Primary Glowing CTA
                                     Item {
-                                        Layout.preferredHeight: 52
-                                        Layout.preferredWidth: playCtaRow.implicitWidth + 52
+                                        height: 46
+                                        width: playCtaRow.implicitWidth + 42
 
                                         Rectangle {
                                             anchors.fill: parent
@@ -1051,8 +1050,8 @@ Pane {
 
                                     Rectangle {
                                         visible: selectedHost && selectedHost.registered && !selectedHost.duid && !selectedHost.discovered
-                                        Layout.preferredHeight: 52
-                                        Layout.preferredWidth: wakeRow.implicitWidth + 30
+                                        height: 46
+                                        width: wakeRow.implicitWidth + 26
                                         radius: 14
                                         color: wakeMouse.containsMouse ? "#240EA5E9" : "#10FFFFFF"
                                         border.width: 1
@@ -1089,8 +1088,8 @@ Pane {
 
                                     Rectangle {
                                         visible: selectedHost && selectedHost.registered
-                                        Layout.preferredHeight: 52
-                                        Layout.preferredWidth: pinRow.implicitWidth + 30
+                                        height: 46
+                                        width: pinRow.implicitWidth + 26
                                         radius: 14
                                         color: pinMouse.containsMouse ? "#1EFFFFFF" : "#0DFFFFFF"
                                         border.width: 1
@@ -1128,8 +1127,8 @@ Pane {
 
                                     Rectangle {
                                         visible: selectedHost && (selectedHost.manual || (selectedHost.discovered && !selectedHost.registered))
-                                        Layout.preferredHeight: 52
-                                        Layout.preferredWidth: delRow.implicitWidth + 30
+                                        height: 46
+                                        width: delRow.implicitWidth + 26
                                         radius: 14
                                         color: delMouse.containsMouse ? "#30F43F5E" : "#14F43F5E"
                                         border.width: 1
@@ -1189,12 +1188,12 @@ Pane {
 
                                     SequentialAnimation on scale {
                                         loops: Animation.Infinite
-                                        running: !hasVisibleHost && Chiaki.discoveryEnabled
+                                        running: consolePane.visible && !hasVisibleHost && Chiaki.discoveryEnabled
                                         NumberAnimation { from: 0.7; to: 1.25; duration: 1500; easing.type: Easing.OutCubic }
                                     }
                                     SequentialAnimation on opacity {
                                         loops: Animation.Infinite
-                                        running: !hasVisibleHost && Chiaki.discoveryEnabled
+                                        running: consolePane.visible && !hasVisibleHost && Chiaki.discoveryEnabled
                                         NumberAnimation { from: 0.7; to: 0.0; duration: 1500; easing.type: Easing.OutCubic }
                                     }
                                 }
@@ -1270,11 +1269,11 @@ Pane {
 
                     // RIGHT 36%: LIVE PIPELINE TELEMETRY + INSTANT UPSCALER BENTO PANEL
                     ColumnLayout {
-                        Layout.preferredWidth: 460
-                        Layout.minimumWidth: 380
-                        Layout.maximumWidth: 500
+                        Layout.preferredWidth: 400
+                        Layout.minimumWidth: 360
+                        Layout.maximumWidth: 460
                         Layout.fillHeight: true
-                        spacing: 18
+                        spacing: 14
 
                         // Card 1: Active Pipeline Telemetry Grid
                         Rectangle {
@@ -1301,9 +1300,9 @@ Pane {
                             ColumnLayout {
                                 anchors {
                                     fill: parent
-                                    margins: 22
+                                    margins: 18
                                 }
-                                spacing: 14
+                                spacing: 12
 
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -1355,10 +1354,10 @@ Pane {
                                         ColumnLayout {
                                             anchors {
                                                 fill: parent
-                                                leftMargin: 14
-                                                rightMargin: 12
-                                                topMargin: 10
-                                                bottomMargin: 10
+                                                leftMargin: 12
+                                                rightMargin: 10
+                                                topMargin: 8
+                                                bottomMargin: 8
                                             }
                                             spacing: 3
 
@@ -1373,7 +1372,7 @@ Pane {
                                             Label {
                                                 Layout.fillWidth: true
                                                 text: value
-                                                font.pixelSize: 14
+                                                font.pixelSize: 13
                                                 font.bold: true
                                                 color: accentColor
                                                 elide: Text.ElideRight
@@ -1409,7 +1408,7 @@ Pane {
                         // Card 2: Instant Quick Controls (1-Click Upscaler & Target)
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 192
+                            Layout.preferredHeight: 174
                             radius: 22
                             color: "#DC0A0F1C"
                             border.width: 1
@@ -1431,9 +1430,9 @@ Pane {
                             ColumnLayout {
                                 anchors {
                                     fill: parent
-                                    margins: 22
+                                    margins: 18
                                 }
-                                spacing: 12
+                                spacing: 10
 
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -1469,7 +1468,11 @@ Pane {
                                         MouseArea {
                                             anchors.fill: parent
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: Chiaki.settings.vSyncEnabled = !Chiaki.settings.vSyncEnabled
+                                            onClicked: {
+                                                Chiaki.settings.vSyncEnabled = !Chiaki.settings.vSyncEnabled;
+                                                if (Chiaki.window.runtimeRendererBackend === 1 && Chiaki.settings.restartApplication())
+                                                    Qt.quit();
+                                            }
                                         }
                                     }
                                 }
@@ -1532,14 +1535,12 @@ Pane {
                     }
                 }
 
-                Item { Layout.fillHeight: true; Layout.maximumHeight: 24 }
-
                 // --------------------------------------------------------
                 // CONSOLE DOCK CAROUSEL
                 // --------------------------------------------------------
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 12
+                    spacing: 8
 
                     RowLayout {
                         Layout.fillWidth: true
@@ -1584,7 +1585,7 @@ Pane {
                     ListView {
                         id: hostsView
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 106
+                        Layout.preferredHeight: 96
                         orientation: ListView.Horizontal
                         spacing: 14
                         clip: true
@@ -1603,8 +1604,8 @@ Pane {
                             readonly property var hostData: modelData
                             readonly property bool isCurrent: ListView.isCurrentItem
                             visible: modelData.display
-                            width: modelData.display ? 296 : 0
-                            height: 102
+                            width: modelData.display ? 276 : 0
+                            height: 92
 
                             function connectToHost() {
                                 if(modelData.discovered)
@@ -1674,8 +1675,8 @@ Pane {
                                     spacing: 14
 
                                     Rectangle {
-                                        Layout.preferredWidth: 60
-                                        Layout.preferredHeight: 60
+                                        Layout.preferredWidth: 54
+                                        Layout.preferredHeight: 54
                                         radius: 13
                                         color: "#070B14"
                                         border.width: 1
@@ -1683,11 +1684,11 @@ Pane {
 
                                         Image {
                                             anchors.centerIn: parent
-                                            width: 44
-                                            height: 40
+                                            width: 40
+                                            height: 36
                                             fillMode: Image.PreserveAspectFit
                                             source: "image://svg/console-ps" + (modelData.ps5 ? "5" : "4") + (modelData.state == "standby" ? "#light_standby" : "#light_on")
-                                            sourceSize: Qt.size(44, 40)
+                                            sourceSize: Qt.size(40, 36)
                                         }
                                     }
 

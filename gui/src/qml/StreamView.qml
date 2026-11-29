@@ -29,6 +29,7 @@ Item {
     property int separateDialogY: 0
     property bool sessionStopDialogActive: false
     property bool sessionPinDialogActive: false
+    readonly property bool streamMouseHudActive: Chiaki.window.streamMouseHudVisible && Chiaki.window.hasVideo && !sessionLoading && !sessionError && !menuController.open && !menuController.closing && !sessionStopDialogActive && !separateSessionStopWindow.visible && !sessionPinDialogActive && !separateSessionPinWindow.visible
 
     function grabInput(item) {
         Chiaki.window.grabInput();
@@ -68,6 +69,7 @@ Item {
 
     function updateOverlayInteractionActive() {
         Chiaki.window.setOverlayInteractionActive(
+            streamMouseHudActive ||
             menuController.open ||
             menuController.closing ||
             sessionStopDialogActive ||
@@ -77,6 +79,8 @@ Item {
         );
     }
 
+    onStreamMouseHudActiveChanged: updateOverlayInteractionActive()
+
     StackView.onActivating: {
         Chiaki.window.keepVideo = true;
         sessionError = false;
@@ -84,7 +88,14 @@ Item {
         errorTextLabel.text = "";
         sessionLoading = !(Chiaki.window.loadingTransitionComplete || (Chiaki.settings.audioVideoDisabled & 0x02));
     }
-    StackView.onDeactivated: Chiaki.window.keepVideo = false
+    StackView.onDeactivated: {
+        Chiaki.window.keepVideo = false;
+        Chiaki.window.setStreamMouseHudBounds(0, 0, 0, 0);
+    }
+    Component.onDestruction: {
+        if (Chiaki.window)
+            Chiaki.window.setStreamMouseHudBounds(0, 0, 0, 0);
+    }
 
     Component.onCompleted: {
         updateSeparateMenuGeometry();
@@ -934,6 +945,160 @@ Item {
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    // Floating Obsidian Spatial Glass Mouse-Move HUD Pill
+    Rectangle {
+        id: streamMouseHud
+        z: 50
+        anchors {
+            top: parent.top
+            topMargin: 16
+            horizontalCenter: parent.horizontalCenter
+        }
+        width: hudRow.implicitWidth + 16
+        height: 46
+        radius: 23
+        color: "#EC080C16"
+        border.width: 1
+        border.color: "#34FFFFFF"
+        opacity: view.streamMouseHudActive ? 1.0 : 0.0
+        visible: opacity > 0.001
+
+        Behavior on opacity {
+            NumberAnimation {
+                duration: 150
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        function syncBounds() {
+            if (Chiaki.window)
+                Chiaki.window.setStreamMouseHudBounds(x, y, width, height);
+        }
+
+        Component.onCompleted: syncBounds()
+        onVisibleChanged: syncBounds()
+        onXChanged: syncBounds()
+        onYChanged: syncBounds()
+        onWidthChanged: syncBounds()
+        onHeightChanged: syncBounds()
+
+        Rectangle {
+            anchors {
+                top: parent.top
+                left: parent.left
+                right: parent.right
+                topMargin: 1
+                leftMargin: 22
+                rightMargin: 22
+            }
+            height: 1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: "transparent" }
+                GradientStop { position: 0.5; color: "#4838BDF8" }
+                GradientStop { position: 1.0; color: "transparent" }
+            }
+        }
+
+        component HudPillButton: Rectangle {
+            id: hudBtn
+            property string text: ""
+            property bool accent: false
+            property bool danger: false
+            signal clicked()
+
+            implicitWidth: hudBtnLabel.implicitWidth + 28
+            implicitHeight: 34
+            Layout.preferredHeight: 34
+            radius: 17
+            scale: hudBtnMouse.pressed ? 0.96 : 1.0
+            Behavior on scale { NumberAnimation { duration: 80 } }
+
+            color: {
+                if (hudBtn.danger)
+                    return hudBtnMouse.containsMouse ? "#E11D48" : "#22F43F5E";
+                if (hudBtn.accent)
+                    return hudBtnMouse.containsMouse ? "#2838BDF8" : "#1A0EA5E9";
+                return hudBtnMouse.containsMouse ? "#22FFFFFF" : "#0DFFFFFF";
+            }
+            border.width: 1
+            border.color: {
+                if (hudBtn.danger)
+                    return hudBtnMouse.containsMouse ? "#FDA4AF" : "#55F43F5E";
+                if (hudBtn.accent)
+                    return hudBtnMouse.containsMouse ? "#7DD3FC" : "#5538BDF8";
+                return hudBtnMouse.containsMouse ? "#38FFFFFF" : "#16FFFFFF";
+            }
+
+            Label {
+                id: hudBtnLabel
+                anchors.centerIn: parent
+                text: hudBtn.text
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                color: {
+                    if (hudBtn.danger)
+                        return hudBtnMouse.containsMouse ? "#FFFFFF" : "#FDA4AF";
+                    if (hudBtn.accent)
+                        return hudBtnMouse.containsMouse ? "#FFFFFF" : "#BAE6FD";
+                    return hudBtnMouse.containsMouse ? "#FFFFFF" : "#E2E8F0";
+                }
+            }
+
+            MouseArea {
+                id: hudBtnMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: hudBtn.clicked()
+            }
+        }
+
+        RowLayout {
+            id: hudRow
+            anchors.centerIn: parent
+            spacing: 8
+
+            HudPillButton {
+                accent: Chiaki.window.isFullScreen
+                text: Chiaki.window.isFullScreen ? ("⤢  " + qsTr("Exit Fullscreen")) : ("⤢  " + qsTr("Fullscreen"))
+                onClicked: Chiaki.window.toggleFullScreen()
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 20
+                color: "#1EFFFFFF"
+            }
+
+            HudPillButton {
+                text: "☰  " + qsTr("Menu")
+                onClicked: {
+                    Chiaki.window.hideStreamMouseHud();
+                    menuController.toggle();
+                }
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 20
+                color: "#1EFFFFFF"
+            }
+
+            HudPillButton {
+                danger: true
+                text: "×  " + qsTr("Exit")
+                onClicked: {
+                    Chiaki.window.hideStreamMouseHud();
+                    if (Chiaki.session)
+                        Chiaki.window.close();
+                    else
+                        root.showMainView();
                 }
             }
         }

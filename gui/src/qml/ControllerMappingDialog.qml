@@ -29,15 +29,28 @@ DialogView {
 
     Item {
         // Controller Mapping
-        GridLayout {
-            anchors {
-                top: parent.top
-                horizontalCenter: parent.horizontalCenter
-                topMargin: 20
+        Flickable {
+            id: mappingFlick
+            anchors.fill: parent
+            clip: true
+            contentWidth: Math.max(width, mappingGrid.implicitWidth + 32)
+            contentHeight: mappingGrid.implicitHeight + 48
+            flickableDirection: Flickable.AutoFlickIfNeeded
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AlwaysOn
+                visible: mappingFlick.contentHeight > mappingFlick.height
             }
-            columns: 3
-            rowSpacing: 10
-            columnSpacing: 10
+
+            GridLayout {
+                id: mappingGrid
+                anchors {
+                    top: parent.top
+                    horizontalCenter: parent.horizontalCenter
+                    topMargin: 20
+                }
+                columns: 3
+                rowSpacing: 8
+                columnSpacing: 10
 
         CheckBox {
             id: analogStickMapping
@@ -92,7 +105,7 @@ DialogView {
                     spacing: 20
 
                     Label {
-                        Layout.preferredWidth: 150
+                        Layout.preferredWidth: 136
                         horizontalAlignment: Text.AlignRight
                         text: modelData.buttonName
                     }
@@ -100,7 +113,7 @@ DialogView {
                     Button {
                         property bool firstInFocusChain: false
                         property bool lastInFocusChain: false
-                        Layout.preferredHeight: 52
+                        Layout.preferredHeight: 44
                         text: {
                             if(modelData.physicalButton.length > 0)
                                 modelData.physicalButton[0]
@@ -189,7 +202,7 @@ DialogView {
                     Button {
                         property bool firstInFocusChain: false
                         property bool lastInFocusChain: index == (chiakiButtons.count - 1)
-                        Layout.preferredHeight: 52
+                        Layout.preferredHeight: 44
                         text: {
                             if(modelData.physicalButton.length > 1)
                                 modelData.physicalButton[1]
@@ -274,6 +287,7 @@ DialogView {
                     }
                 }
             }
+        }
         }
 
         Dialog {

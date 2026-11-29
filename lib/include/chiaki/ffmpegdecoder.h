@@ -26,6 +26,9 @@ struct chiaki_ffmpeg_frame_t
 	double pts;
 	double duration;
 	bool recovered;
+	uint64_t sample_recv_us;
+	uint64_t sample_dt_us;
+	uint64_t decode_done_us;
 };
 
 struct chiaki_ffmpeg_decoder_t
@@ -51,6 +54,8 @@ struct chiaki_ffmpeg_decoder_t
 	double synthetic_candidate_duration_us;
 	uint64_t synthetic_last_sample_time_us;
 	uint8_t synthetic_candidate_count;
+	uint64_t last_sample_recv_us;
+	uint64_t last_sample_dt_us;
 };
 
 CHIAKI_EXPORT ChiakiErrorCode chiaki_ffmpeg_decoder_init(ChiakiFfmpegDecoder *decoder, ChiakiLog *log,
