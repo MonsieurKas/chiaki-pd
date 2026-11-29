@@ -1406,8 +1406,13 @@ void StreamSession::InitAudio(unsigned int channels, unsigned int rate)
 	spec.freq = rate;
 	spec.channels = channels;
 	spec.format = AUDIO_S16SYS;
+	audio_out_channels = channels;
+	audio_out_rate = rate;
+	audio_out_drift_trimming = false;
 	audio_out_sample_size = sizeof(int16_t) * channels;
-	spec.samples = audio_buffer_size / audio_out_sample_size;
+	const size_t configured_samples = audio_out_sample_size ? (audio_buffer_size / audio_out_sample_size) : 480;
+	const size_t low_latency_samples = qMax<size_t>(256, rate / 100);
+	spec.samples = static_cast<Uint16>(qBound<size_t>(256, qMin(configured_samples, low_latency_samples), 960));
 
 	SDL_AudioSpec obtained;
 	audio_out = SDL_OpenAudioDevice(audio_out_device_name.isEmpty() ? nullptr : qUtf8Printable(audio_out_device_name), false, &spec, &obtained, false);
@@ -1434,7 +1439,7 @@ void StreamSession::InitAudio(unsigned int channels, unsigned int rate)
 
 	{
 		QMutexLocker locker(&audio_out_ring_mutex);
-		audio_out_ring_buf.resize((int)(audio_buffer_size * 8));
+		audio_out_ring_buf.resize(static_cast<int>(qMax<size_t>(audio_buffer_size * 4, audio_out_sample_size * low_latency_samples * 16)));
 		audio_out_ring_read_pos = 0;
 		audio_out_ring_write_pos = 0;
 		audio_out_ring_fill = 0;
@@ -1444,8 +1449,8 @@ void StreamSession::InitAudio(unsigned int channels, unsigned int rate)
 	SDL_PauseAudioDevice(audio_out, 0);
 	StartAudioOutDrainThread();
 
-	CHIAKI_LOGI(log.GetChiakiLog(), "Audio Device '%s' opened with %u channels @ %d Hz, buffer size %u",
-				qPrintable(audio_out_device_name), obtained.channels, obtained.freq, obtained.size);
+	CHIAKI_LOGI(log.GetChiakiLog(), "Audio Device '%s' opened with %u channels @ %d Hz, buffer size %u (target_buf %u)",
+				qPrintable(audio_out_device_name), obtained.channels, obtained.freq, obtained.size, audio_buffer_size);
 }
 
 void StreamSession::InitMic(unsigned int channels, unsigned int rate)
@@ -1968,22 +1973,39 @@ void StreamSession::StopSdeckHaptics()
 
 void StreamSession::PushAudioFrame(int16_t *og_buf, size_t samples_count)
 {
-	if(!audio_out || !audio_volume)
+	if(!audio_out || !audio_volume || audio_out_sample_size == 0 || samples_count == 0)
 		return;
 
-	QByteArray buf((int)(samples_count * audio_out_sample_size), 0);
+	const size_t frame_bytes = samples_count * audio_out_sample_size;
+	QByteArray buf((int)frame_bytes, 0);
 
-	// qDebug() << "Audio queue" << (SDL_GetQueuedAudioSize(audio_out) / audio_out_sample_size / samples_count) * 10 << "ms";
-	// If the SDL queue runs away, drop the stale backlog and resume from the latest frame.
-	if(SDL_GetQueuedAudioSize(audio_out) > 3 * audio_buffer_size)
+	size_t ring_fill = 0;
 	{
-		CHIAKI_LOGW(log.GetChiakiLog(), "Audio queue exceeded latency threshold, clearing queued audio");
-		SDL_ClearQueuedAudio(audio_out);
 		QMutexLocker locker(&audio_out_ring_mutex);
-		audio_out_ring_read_pos = 0;
-		audio_out_ring_write_pos = 0;
-		audio_out_ring_fill = 0;
-		audio_out_overflow_logged = false;
+		ring_fill = audio_out_ring_fill;
+	}
+	size_t total_queued_bytes = static_cast<size_t>(SDL_GetQueuedAudioSize(audio_out)) + ring_fill;
+	const size_t soft_high_water = qMax<size_t>(audio_buffer_size, frame_bytes * 2);
+	const size_t soft_low_water = qMax<size_t>((audio_buffer_size * 3) / 4, frame_bytes);
+	const size_t hard_max_queued = qMax<size_t>(audio_buffer_size * 2, frame_bytes * 4);
+
+	if(total_queued_bytes > hard_max_queued)
+	{
+		const double queued_ms = (audio_out_sample_size && audio_out_rate)
+			? (1000.0 * static_cast<double>(total_queued_bytes)) / static_cast<double>(audio_out_sample_size * audio_out_rate)
+			: 0.0;
+		CHIAKI_LOGW(log.GetChiakiLog(), "Audio queue exceeded latency threshold (%.1f ms queued), clearing queued audio", queued_ms);
+		{
+			QMutexLocker locker(&audio_out_ring_mutex);
+			audio_out_ring_read_pos = 0;
+			audio_out_ring_write_pos = 0;
+			audio_out_ring_fill = 0;
+			audio_out_overflow_logged = false;
+		}
+		if(SDL_GetQueuedAudioSize(audio_out) > soft_high_water)
+			SDL_ClearQueuedAudio(audio_out);
+		audio_out_drift_trimming = false;
+		total_queued_bytes = static_cast<size_t>(SDL_GetQueuedAudioSize(audio_out));
 	}
 	if(audio_volume < SDL_MIX_MAXVOLUME)
 		SDL_MixAudioFormat((uint8_t *)buf.data(), (uint8_t *)og_buf, AUDIO_S16SYS, buf.size(), audio_volume);
@@ -2017,6 +2039,40 @@ void StreamSession::PushAudioFrame(int16_t *og_buf, size_t samples_count)
 	}
 #endif
 queue_audio:
+	if(total_queued_bytes > soft_high_water)
+		audio_out_drift_trimming = true;
+	else if(total_queued_bytes <= soft_low_water)
+		audio_out_drift_trimming = false;
+
+	if(audio_out_drift_trimming && samples_count >= 64 && audio_out_channels > 0)
+	{
+		size_t drop_frames = (total_queued_bytes > (soft_high_water + hard_max_queued) / 2) ? 12 : 6;
+		drop_frames = qMin<size_t>(drop_frames, samples_count / 16);
+		if(drop_frames > 0)
+		{
+			const size_t out_frames = samples_count - drop_frames;
+			QByteArray trimmed_buf(static_cast<int>(out_frames * audio_out_sample_size), 0);
+			const int16_t *src = reinterpret_cast<const int16_t *>(buf.constData());
+			int16_t *dst = reinterpret_cast<int16_t *>(trimmed_buf.data());
+			const double step = static_cast<double>(samples_count - 1) / static_cast<double>(out_frames - 1);
+			for(size_t i = 0; i < out_frames; i++)
+			{
+				const double pos = static_cast<double>(i) * step;
+				const size_t idx0 = qMin<size_t>(static_cast<size_t>(pos), samples_count - 1);
+				const size_t idx1 = qMin<size_t>(idx0 + 1, samples_count - 1);
+				const double frac = pos - static_cast<double>(idx0);
+				for(unsigned int ch = 0; ch < audio_out_channels; ch++)
+				{
+					const double s0 = static_cast<double>(src[idx0 * audio_out_channels + ch]);
+					const double s1 = static_cast<double>(src[idx1 * audio_out_channels + ch]);
+					const int32_t interp = qRound(s0 + (s1 - s0) * frac);
+					dst[i * audio_out_channels + ch] = static_cast<int16_t>(qBound<int32_t>(INT16_MIN, interp, INT16_MAX));
+				}
+			}
+			QueueAudioOutData(trimmed_buf);
+			return;
+		}
+	}
 	QueueAudioOutData(buf);
 }
 
@@ -2041,6 +2097,13 @@ void StreamSession::QueueAudioOutData(const QByteArray &audio_data)
 		else if(data_size > capacity - audio_out_ring_fill)
 		{
 			size_t bytes_to_drop = data_size - (capacity - audio_out_ring_fill);
+			if(audio_out_sample_size > 0)
+			{
+				const size_t rem = bytes_to_drop % audio_out_sample_size;
+				if(rem != 0)
+					bytes_to_drop += audio_out_sample_size - rem;
+				bytes_to_drop = qMin(bytes_to_drop, audio_out_ring_fill);
+			}
 			audio_out_ring_read_pos = (audio_out_ring_read_pos + bytes_to_drop) % capacity;
 			audio_out_ring_fill -= bytes_to_drop;
 			if(!audio_out_overflow_logged)
@@ -2067,22 +2130,34 @@ void StreamSession::QueueAudioOutData(const QByteArray &audio_data)
 
 void StreamSession::DrainAudioOutRingBuffer()
 {
-	const size_t target_queue_size = audio_buffer_size * 2;
+	const size_t frame_bytes = audio_out_sample_size * qMax<size_t>(256, audio_out_rate / 100);
+	const size_t hard_max_queued = qMax<size_t>(audio_buffer_size * 2, frame_bytes * 4);
+	const size_t target_queue_size = hard_max_queued;
 
 	while(audio_out)
 	{
-		if(SDL_GetQueuedAudioSize(audio_out) > 3 * audio_buffer_size)
+		const size_t sdl_queued = static_cast<size_t>(SDL_GetQueuedAudioSize(audio_out));
+		size_t ring_fill = 0;
+		{
+			QMutexLocker locker(&audio_out_ring_mutex);
+			ring_fill = audio_out_ring_fill;
+		}
+		if(sdl_queued + ring_fill > hard_max_queued)
 		{
 			CHIAKI_LOGW(log.GetChiakiLog(), "Audio queue exceeded latency threshold, clearing queued audio");
-			SDL_ClearQueuedAudio(audio_out);
-			QMutexLocker locker(&audio_out_ring_mutex);
-			audio_out_ring_read_pos = 0;
-			audio_out_ring_write_pos = 0;
-			audio_out_ring_fill = 0;
-			audio_out_overflow_logged = false;
+			{
+				QMutexLocker locker(&audio_out_ring_mutex);
+				audio_out_ring_read_pos = 0;
+				audio_out_ring_write_pos = 0;
+				audio_out_ring_fill = 0;
+				audio_out_overflow_logged = false;
+			}
+			if(sdl_queued > hard_max_queued)
+				SDL_ClearQueuedAudio(audio_out);
+			return;
 		}
 
-		if(SDL_GetQueuedAudioSize(audio_out) >= target_queue_size)
+		if(sdl_queued >= target_queue_size)
 			break;
 
 		QByteArray audio_chunk;
@@ -2095,8 +2170,12 @@ void StreamSession::DrainAudioOutRingBuffer()
 			}
 
 			size_t capacity = (size_t)audio_out_ring_buf.size();
-			size_t remaining_target = target_queue_size - SDL_GetQueuedAudioSize(audio_out);
+			size_t remaining_target = target_queue_size - sdl_queued;
 			size_t chunk_size = qMin(audio_out_ring_fill, qMin(remaining_target, capacity - audio_out_ring_read_pos));
+			if(audio_out_sample_size > 0)
+				chunk_size -= chunk_size % audio_out_sample_size;
+			if(chunk_size == 0)
+				return;
 			audio_chunk = QByteArray(audio_out_ring_buf.constData() + audio_out_ring_read_pos, (int)chunk_size);
 			audio_out_ring_read_pos = (audio_out_ring_read_pos + chunk_size) % capacity;
 			audio_out_ring_fill -= chunk_size;

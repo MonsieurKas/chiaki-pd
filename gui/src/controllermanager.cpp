@@ -279,6 +279,8 @@ void ControllerManager::HandleEvents()
 				break;
 		}
 	}
+	for(auto controller : std::as_const(open_controllers))
+		controller->FlushStateChanged();
 #endif
 }
 
@@ -365,7 +367,7 @@ void ControllerManager::ControllerClosed(Controller *controller)
 }
 
 Controller::Controller(int device_id, ControllerManager *manager)
-: QObject(manager), ref(0), last_motion_timestamp(0), micbutton_push(false), is_dualsense(false),
+: QObject(manager), ref(0), state_dirty(false), last_motion_timestamp(0), micbutton_push(false), is_dualsense(false),
   is_dualsense_edge(false), has_led(false), firmware_version(0), updating_mapping_button(false), is_handheld(false),
   is_steam_virtual(false), is_steam_virtual_unmasked(false), enable_analog_stick_mapping(false)
 {
@@ -444,8 +446,17 @@ void Controller::EnableAnalogStickMapping(bool enabled)
 }
 
 #ifdef CHIAKI_GUI_ENABLE_SDL_GAMECONTROLLER
+void Controller::FlushStateChanged()
+{
+	if(!state_dirty)
+		return;
+	state_dirty = false;
+	emit StateChanged();
+}
+
 void Controller::UpdateState(SDL_Event event)
 {
+	bool immediate_emit = false;
 	switch(event.type)
 	{
 		case SDL_JOYAXISMOTION:
@@ -475,6 +486,7 @@ void Controller::UpdateState(SDL_Event event)
 		case SDL_CONTROLLERBUTTONUP:
 			if(!HandleButtonEvent(event.cbutton))
 				return;
+			immediate_emit = true;
 			break;
 		case SDL_CONTROLLERAXISMOTION:
 			if(!HandleAxisEvent(event.caxis))
@@ -486,8 +498,12 @@ void Controller::UpdateState(SDL_Event event)
 				return;
 			break;
 		case SDL_CONTROLLERTOUCHPADDOWN:
-		case SDL_CONTROLLERTOUCHPADMOTION:
 		case SDL_CONTROLLERTOUCHPADUP:
+			if(!HandleTouchpadEvent(event.ctouchpad))
+				return;
+			immediate_emit = true;
+			break;
+		case SDL_CONTROLLERTOUCHPADMOTION:
 			if(!HandleTouchpadEvent(event.ctouchpad))
 				return;
 			break;
@@ -496,7 +512,15 @@ void Controller::UpdateState(SDL_Event event)
 			return;
 
 	}
-	emit StateChanged();
+	if(immediate_emit)
+	{
+		state_dirty = false;
+		emit StateChanged();
+	}
+	else
+	{
+		state_dirty = true;
+	}
 	manager->moved = true;
 }
 
