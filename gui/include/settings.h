@@ -223,6 +223,7 @@ class Settings : public QObject
 
 		void LoadRegisteredHosts(QSettings *qsettings = nullptr);
 		void SaveRegisteredHosts(QSettings *qsettings = nullptr);
+		void RebuildRegisteredHostIndexes();
 
 		void LoadHiddenHosts(QSettings *qsettings = nullptr);
 		void SaveHiddenHosts(QSettings *qsettings = nullptr);

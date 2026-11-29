@@ -2176,13 +2176,23 @@ void Settings::DeleteProfile(QString profile)
 	LoadControllerMappings();
 }
 
+void Settings::RebuildRegisteredHostIndexes()
+{
+	nickname_registered_hosts.clear();
+	ps4s_registered = 0;
+	for(const auto &host : std::as_const(registered_hosts))
+	{
+		nickname_registered_hosts[host.GetServerNickname()] = host;
+		if(!chiaki_target_is_ps5(host.GetTarget()))
+			ps4s_registered++;
+	}
+}
+
 void Settings::LoadRegisteredHosts(QSettings *qsettings)
 {
 	if(!qsettings)
 		qsettings = &settings;
 	registered_hosts.clear();
-	nickname_registered_hosts.clear();
-	ps4s_registered = 0;
 
 	int count = qsettings->beginReadArray("registered_hosts");
 	for(int i=0; i<count; i++)
@@ -2190,11 +2200,9 @@ void Settings::LoadRegisteredHosts(QSettings *qsettings)
 		qsettings->setArrayIndex(i);
 		RegisteredHost host = RegisteredHost::LoadFromSettings(qsettings);
 		registered_hosts[host.GetServerMAC()] = host;
-		nickname_registered_hosts[host.GetServerNickname()] = host;
-		if(!chiaki_target_is_ps5(host.GetTarget()))
-			ps4s_registered++;
 	}
 	qsettings->endArray();
+	RebuildRegisteredHostIndexes();
 	emit RegisteredHostsUpdated();
 }
 
@@ -2216,7 +2224,7 @@ void Settings::SaveRegisteredHosts(QSettings *qsettings)
 void Settings::AddRegisteredHost(const RegisteredHost &host)
 {
 	registered_hosts[host.GetServerMAC()] = host;
-	nickname_registered_hosts[host.GetServerNickname()] = host;
+	RebuildRegisteredHostIndexes();
 	SaveRegisteredHosts();
 	emit RegisteredHostsUpdated();
 }
@@ -2226,6 +2234,10 @@ void Settings::RemoveRegisteredHost(const HostMAC &mac)
 	if(!registered_hosts.contains(mac))
 		return;
 	registered_hosts.remove(mac);
+	const QByteArray auto_mac = settings.value("settings/auto_connect_mac").toByteArray();
+	if(auto_mac == QByteArray(reinterpret_cast<const char *>(mac.GetMAC()), 6))
+		SetAutoConnectHost(QByteArray());
+	RebuildRegisteredHostIndexes();
 	SaveRegisteredHosts();
 	emit RegisteredHostsUpdated();
 }

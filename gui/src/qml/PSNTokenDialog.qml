@@ -9,20 +9,24 @@ import "controls" as C
 
 DialogView {
     id: dialog
-    property var psnurl
-    property var expired
+    property string psnurl: ""
+    property bool expired: false
+    property bool returnToCaller: false
     property bool closing: false
+    property bool urlCopiedFeedback: false
     title: {
         if(expired)
             qsTr("Credentials Expired: Refresh PSN Remote Connection")
         else
-            qsTr("Setup Automatic PSN Remote Connection")
+            qsTr("Sign in with PlayStation Network")
     }
-    buttonText: qsTr("Setup")
-    buttonEnabled: url.text.trim()
+    buttonText: qsTr("Complete Sign-In")
+    buttonEnabled: url.text.trim().length > 0
     buttonVisible: false
     onAccepted: {
-        logDialog.open()
+        logArea.text = "";
+        logDialog.standardButtons = Dialog.Cancel;
+        logDialog.open();
         Chiaki.initPsnAuth(url.text.trim(), function(msg, ok, done) {
             if(ok)
                 Chiaki.settings.remotePlayAsk = false;
@@ -36,7 +40,8 @@ DialogView {
         });
     }
     StackView.onActivated: {
-        Chiaki.settings.remotePlayAsk = true;
+        if (!returnToCaller)
+            Chiaki.settings.remotePlayAsk = true;
         nativeTokenForm.visible = true;
         nativeTokenForm.forceActiveFocus(Qt.TabFocusReason);
         if(Qt.platform.os == "linux" || Qt.platform.os == "osx")
@@ -116,7 +121,7 @@ DialogView {
                         Layout.preferredWidth: 300
                         from: 0
                         to: 100
-                        value: webView.web.loadProgress
+                        value: webView.web ? webView.web.loadProgress : 0
                         Material.roundedScale: Material.SmallScale
                         focusPolicy: Qt.NoFocus
                     }
@@ -263,8 +268,12 @@ DialogView {
                             onContextMenuRequested: (request) => request.accepted = true;
                             onNavigationRequested: (request) => {
                                 if (Chiaki.checkPsnRedirectURL(request.url)) {
-                                    logDialog.open()
+                                    logArea.text = '';
+                                    logDialog.standardButtons = Dialog.Cancel;
+                                    logDialog.open();
                                     Chiaki.initPsnAuth(request.url, function(msg, ok, done) {
+                                        if (ok)
+                                            Chiaki.settings.remotePlayAsk = false;
                                         if (!done)
                                             logArea.text += msg + '\n';
                                         else
@@ -290,84 +299,134 @@ DialogView {
                 }
             }
         }
-        GridLayout {
+        ColumnLayout {
             id: linkgrid
             visible: false
             anchors {
                 top: parent.top
                 horizontalCenter: parent.horizontalCenter
-                topMargin: 50
+                topMargin: 36
             }
-            columns: 2
-            rowSpacing: 10
-            columnSpacing: 20
+            width: Math.min(parent.width - 64, 680)
+            spacing: 16
 
-            Label {
-                text: qsTr("Open Web Browser with copied URL")
-                visible: psnurl
-            }
+            C.SettingsCard {
+                title: qsTr("Browser Sign-In Steps")
+                subtitle: qsTr("Complete PSN authentication in your web browser, then paste the final redirect URL below")
+                accentBorder: true
 
-            TextField {
-                id: openurl
-                text: psnurl
-                echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
-                visible: false
-                Layout.preferredWidth: 400
-            }
+                // Step 1
+                C.SettingsRow {
+                    showDivider: false
+                    title: qsTr("1. Sign in via your web browser")
+                    description: qsTr("A Sony PlayStation login page was opened. Re-open or copy the URL if needed.")
 
-            C.Button {
-                id: copyUrl
-                text: qsTr("Click to Re-Copy URL")
-                onClicked: {
-                    openurl.selectAll()
-                    openurl.copy()
-                }
-                KeyNavigation.priority: KeyNavigation.BeforeItem
-                KeyNavigation.up: copyUrl
-                KeyNavigation.down: url
-                visible: psnurl
-            }
+                    RowLayout {
+                        spacing: 8
 
-            Label {
-                text: qsTr("Redirect URL from Web Browser")
-            }
+                        C.Button {
+                            text: qsTr("Open Browser Again")
+                            onClicked: {
+                                psnurl = Chiaki.openPsnLink();
+                                if (psnurl) {
+                                    openurl.selectAll();
+                                    openurl.copy();
+                                }
+                            }
+                        }
 
-            TextField {
-                id: url
-                echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
-                Layout.preferredWidth: 400
-                KeyNavigation.priority: {
-                    if(readOnly)
-                        KeyNavigation.BeforeItem
-                    else
-                        KeyNavigation.AfterItem
-                }
-                KeyNavigation.up: {
-                    if(psnurl)
-                        copyUrl
-                    else
-                        url
-                }
-                KeyNavigation.down: url
-                KeyNavigation.right: pasteUrl
-                C.Button {
-                    id: pasteUrl
-                    text: qsTr("Click to Paste URL")
-                    anchors {
-                        left: parent.right
-                        verticalCenter: parent.verticalCenter
-                        leftMargin: 10
+                        C.Button {
+                            id: copyUrl
+                            text: dialog.urlCopiedFeedback ? qsTr("Copied!") : qsTr("Copy Login URL")
+                            visible: Boolean(psnurl)
+                            onClicked: {
+                                openurl.selectAll();
+                                openurl.copy();
+                                dialog.urlCopiedFeedback = true;
+                                copyResetTimer.restart();
+                            }
+                        }
                     }
-                    onClicked: url.paste()
-                    KeyNavigation.priority: KeyNavigation.BeforeItem
-                    KeyNavigation.left: url
-                    KeyNavigation.up: {
-                        if(psnurl)
-                            copyUrl
-                        else
-                            pasteUrl
+                }
+
+                // Hidden field used for clipboard copy
+                TextField {
+                    id: openurl
+                    echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
+                    text: psnurl
+                    visible: false
+                }
+
+                Timer {
+                    id: copyResetTimer
+                    interval: 1800
+                    onTriggered: dialog.urlCopiedFeedback = false
+                }
+
+                // Step 2
+                C.SettingsRow {
+                    title: qsTr("2. Copy the final redirect URL")
+                    description: qsTr("After signing in, your browser lands on a blank 'redirect' page. Copy the entire URL from the browser's address bar.")
+                }
+
+                // Step 3
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 1
+                        color: "#12FFFFFF"
                     }
-                    KeyNavigation.down: pasteUrl
+
+                    Label {
+                        text: qsTr("3. Paste the redirect URL below")
+                        font.pixelSize: 15
+                        font.weight: Font.Medium
+                        color: "#F1F5F9"
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        C.TextField {
+                            id: url
+                            Layout.fillWidth: true
+                            placeholderText: "https://remoteplay.dl.playstation.net/remoteplay/redirect?code=..."
+                            echoMode: Chiaki.settings.streamerMode ? TextInput.Password : TextInput.Normal
+                            firstInFocusChain: true
+                            onAccepted: if (dialog.buttonEnabled) dialog.accepted()
+                        }
+
+                        C.Button {
+                            id: pasteUrl
+                            text: qsTr("Paste URL")
+                            lastInFocusChain: true
+                            onClicked: {
+                                url.readOnly = false;
+                                url.forceActiveFocus(Qt.TabFocusReason);
+                                url.paste();
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 6
+
+                        Item { Layout.fillWidth: true }
+
+                        C.Button {
+                            primary: true
+                            implicitWidth: 210
+                            implicitHeight: 42
+                            text: qsTr("Complete PSN Sign-In")
+                            enabled: dialog.buttonEnabled
+                            onClicked: dialog.accepted()
+                        }
+                    }
                 }
             }
         }
@@ -384,7 +443,12 @@ DialogView {
                 standardButtons: Dialog.Cancel
                 Material.roundedScale: Material.MediumScale
                 onOpened: logArea.forceActiveFocus(Qt.TabFocusReason)
-                onClosed: root.showMainView();
+                onClosed: {
+                    if (dialog.returnToCaller)
+                        dialog.close();
+                    else
+                        root.showMainView();
+                }
 
                 Flickable {
                     id: logFlick

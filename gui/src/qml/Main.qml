@@ -148,7 +148,11 @@ Item {
     }
 
     function showManualHostDialog() {
-        stack.push(manualHostDialogComponent);
+        showAddConsoleDialog();
+    }
+
+    function showAddConsoleDialog(props) {
+        stack.push(addConsoleDialogComponent, props || {});
     }
 
     function showConfirmDialog(title, text, callback, rejectCallback = null) {
@@ -234,8 +238,8 @@ Item {
         stack.push(steamShortcutDialogComponent, {fromReminder: fromReminder});
     }
 
-    function showPSNTokenDialog(psnurl, expired) {
-        stack.push(psnTokenDialogComponent, {psnurl: psnurl, expired: expired});
+    function showPSNTokenDialog(expired = false, returnToCaller = false) {
+        stack.push(psnTokenDialogComponent, {expired: Boolean(expired), returnToCaller: Boolean(returnToCaller)});
     }
 
     function showControllerMappingDialog() {
@@ -624,15 +628,7 @@ Item {
         }
 
         function onRegistDialogRequested(host, ps5, duid) {
-            if(!duid)
-                showRegistDialog(host, ps5);
-            else
-            {
-                if(ps5)
-                    root.showConfirmDialog(qsTr("Registration Type"), qsTr("Would you like to use automatic registration?"), () => root.autoRegister(true, host, ps5), () => root.autoRegister(false, host, ps5))
-                else
-                    root.showConfirmDialog(qsTr("Registration Type"), qsTr("Would you like to use automatic registration (must be main PS4 console registered to your PSN)?"), () => root.autoRegister(true, host, ps5), () => root.autoRegister(false, host, ps5))
-            }
+            showAddConsoleDialog({ initialHost: host || "", initialPs5: Boolean(ps5), initialDuid: duid || "" });
         }
 
         function onWakeupStartInitiated() {
@@ -658,6 +654,11 @@ Item {
     Component {
         id: psnViewComponent
         PsnView {}
+    }
+
+    Component {
+        id: addConsoleDialogComponent
+        AddConsoleDialog { }
     }
 
     Component {

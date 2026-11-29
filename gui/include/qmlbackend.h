@@ -87,6 +87,9 @@ class QmlBackend : public QObject
     Q_PROPERTY(QList<QmlController*> controllers READ qmlControllers NOTIFY controllersChanged)
     Q_PROPERTY(bool discoveryEnabled READ discoveryEnabled WRITE setDiscoveryEnabled NOTIFY discoveryEnabledChanged)
     Q_PROPERTY(QVariantList hosts READ hosts NOTIFY hostsChanged)
+    Q_PROPERTY(QVariantList discoveredLanHosts READ discoveredLanHosts NOTIFY hostsChanged)
+    Q_PROPERTY(QVariantList psnAvailableHosts READ psnAvailableHosts NOTIFY hostsChanged)
+    Q_PROPERTY(bool psnSignedIn READ psnSignedIn NOTIFY psnTokenChanged)
     Q_PROPERTY(QVariantList hiddenHosts READ hiddenHosts NOTIFY hiddenHostsChanged)
     Q_PROPERTY(bool autoConnect READ autoConnect NOTIFY autoConnectChanged)
     Q_PROPERTY(PsnConnectState connectState READ connectState WRITE setConnectState NOTIFY connectStateChanged)
@@ -129,6 +132,9 @@ public:
     PsnConnectState connectState() const;
     void setConnectState(PsnConnectState connect_state);
     QVariantList hosts() const;
+    QVariantList discoveredLanHosts() const;
+    QVariantList psnAvailableHosts() const;
+    bool psnSignedIn() const;
 
     QVariantList hiddenHosts() const;
 
@@ -185,6 +191,9 @@ public:
     void enableZeroCopy()  { disable_zero_copy = false; };
 
     Q_INVOKABLE void deleteHost(int index);
+    Q_INVOKABLE void removeHost(int index, bool removeRegistration = true, bool hideDiscovered = true);
+    Q_INVOKABLE void rescanLan();
+    Q_INVOKABLE void autoRegisterConsole(const QString &duid, bool ps5, const QString &name = QString());
     Q_INVOKABLE void wakeUpHost(int index, QString nickname = QString());
     Q_INVOKABLE void addManualHost(int index, const QString &address);
     Q_INVOKABLE void hideHost(const QString &mac_string, const QString &host_nickname);
@@ -280,6 +289,8 @@ private:
     void updateDiscoveryHosts();
     void updatePsnHosts();
     void updatePsnHostsThread();
+    void onRegisteredHostsUpdated();
+    void onPsnCredentialsChanged();
     void updateAudioVolume();
     void resumeFromSleep();
     uint32_t getStreamShortcut() const;
