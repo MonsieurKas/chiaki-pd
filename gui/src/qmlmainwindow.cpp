@@ -6800,6 +6800,8 @@ void QmlMainWindow::updateSwapchain() {
 
   quick_item->setSize(size());
   quick_window->resize(size());
+  if (QQuickItem *content_item = quick_window->contentItem())
+    content_item->setSize(size());
 
   if (quick_render->thread() == QThread::currentThread())
     resizeSwapchain();
