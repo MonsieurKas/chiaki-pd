@@ -75,7 +75,15 @@ ComboBox {
         contentItem: Text {
             leftPadding: 12
             rightPadding: 12
-            text: control.textRole ? (Array.isArray(control.model) ? modelData[control.textRole] : model[control.textRole]) : modelData
+            text: {
+                if (!control.textRole)
+                    return modelData !== undefined ? String(modelData) : "";
+                if (modelData && typeof modelData === "object" && modelData[control.textRole] !== undefined)
+                    return String(modelData[control.textRole]);
+                if (typeof model !== "undefined" && model && model[control.textRole] !== undefined)
+                    return String(model[control.textRole]);
+                return modelData !== undefined ? String(modelData) : "";
+            }
             color: comboDelegate.highlighted ? "#FFFFFF" : (control.currentIndex === index ? "#38BDF8" : "#CBD5E1")
             font.pixelSize: 14
             font.weight: control.currentIndex === index ? Font.DemiBold : Font.Normal
@@ -92,13 +100,46 @@ ComboBox {
         }
     }
 
-    popup.margins: 12
-    popup.padding: 4
-    popup.background: Rectangle {
-        radius: 12
-        color: "#F20C111E"
-        border.width: 1
-        border.color: "#28FFFFFF"
+    popup: Popup {
+        y: control.height + 4
+        width: control.width
+        implicitHeight: Math.min(contentItem.implicitHeight + topPadding + bottomPadding, 320)
+        margins: 12
+        padding: 4
+        modal: true
+        dim: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        Overlay.modal: Rectangle {
+            color: "transparent"
+
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onPressed: (mouse) => {
+                    control.popup.close();
+                    mouse.accepted = true;
+                }
+            }
+        }
+
+        contentItem: ListView {
+            clip: true
+            implicitHeight: contentHeight
+            model: control.popup.visible ? control.delegateModel : null
+            currentIndex: control.highlightedIndex
+            highlightMoveDuration: 0
+            boundsBehavior: Flickable.StopAtBounds
+
+            ScrollIndicator.vertical: ScrollIndicator { }
+        }
+
+        background: Rectangle {
+            radius: 12
+            color: "#F20C111E"
+            border.width: 1
+            border.color: "#28FFFFFF"
+        }
     }
 
     Keys.onPressed: (event) => {

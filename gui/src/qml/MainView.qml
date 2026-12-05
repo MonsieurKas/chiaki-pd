@@ -68,6 +68,26 @@ Pane {
         { label: qsTr("Custom Shader"), shortLabel: "Custom", preset: 5, upscaler: 0 }
     ]
 
+    readonly property var quickUpscalerLabels: [
+        qsTr("RTX VSR (NVIDIA AI)"),
+        qsTr("FSRCNNX 16 (Neural HQ)"),
+        qsTr("FSRCNNX 8 (Neural Fast)"),
+        qsTr("NIS (NVIDIA Image Scaling)"),
+        qsTr("FSR (AMD FidelityFX)"),
+        qsTr("Native (High Quality)"),
+        qsTr("EwaLanczosSharpest"),
+        qsTr("EwaLanczosSharp"),
+        qsTr("EwaLanczos"),
+        qsTr("Lanczos"),
+        qsTr("Catmull Rom"),
+        qsTr("Gaussian"),
+        qsTr("Bicubic"),
+        qsTr("Oversample"),
+        qsTr("Bilinear"),
+        qsTr("Nearest"),
+        qsTr("Custom Shader")
+    ]
+
     readonly property int quickUpscalerCurrentIndex: {
         if (Chiaki.settings.videoPreset === 5) {
             for (let i = 0; i < quickUpscalerOptions.length; ++i) {
@@ -1565,10 +1585,8 @@ Pane {
                                     Layout.fillWidth: true
                                     implicitHeight: 36
                                     font.pixelSize: 13
-                                    textRole: "label"
-                                    model: consolePane.quickUpscalerOptions
+                                    model: consolePane.quickUpscalerLabels
                                     currentIndex: consolePane.quickUpscalerCurrentIndex
-                                    popup.height: Math.min(320, consolePane.quickUpscalerOptions.length * 38 + 12)
                                     onActivated: (index) => {
                                         consolePane.applyQuickUpscalerOption(index);
                                         consolePane.forceActiveFocus();
