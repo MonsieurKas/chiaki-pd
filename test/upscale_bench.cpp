@@ -66,21 +66,28 @@ static AVFrame *createSyntheticSwFrame(int w, int h, AVPixelFormat pix_fmt, bool
 		for (int y = 0; y < h; ++y) {
 			uint16_t *row = reinterpret_cast<uint16_t *>(frame->data[0] + y * frame->linesize[0]);
 			for (int x = 0; x < w; ++x)
-				row[x] = static_cast<uint16_t>((((x ^ y) & 0x1FF) + 128) << 6);
+				row[x] = static_cast<uint16_t>((((x ^ y) & 0xFF) + 256) << 6);
 		}
 		for (int y = 0; y < h / 2; ++y) {
 			uint16_t *uv = reinterpret_cast<uint16_t *>(frame->data[1] + y * frame->linesize[1]);
-			for (int x = 0; x < w; ++x)
-				uv[x] = static_cast<uint16_t>(512 << 6);
+			for (int x = 0; x < w / 2; ++x) {
+				uv[2 * x + 0] = static_cast<uint16_t>(360 << 6);
+				uv[2 * x + 1] = static_cast<uint16_t>(860 << 6);
+			}
 		}
 	} else {
 		for (int y = 0; y < h; ++y) {
 			uint8_t *row = frame->data[0] + y * frame->linesize[0];
 			for (int x = 0; x < w; ++x)
-				row[x] = static_cast<uint8_t>(((x ^ y) & 0x7F) + 32);
+				row[x] = static_cast<uint8_t>(((x ^ y) & 0x3F) + 72);
 		}
-		for (int y = 0; y < h / 2; ++y)
-			std::memset(frame->data[1] + y * frame->linesize[1], 128, static_cast<size_t>(w));
+		for (int y = 0; y < h / 2; ++y) {
+			uint8_t *uv = frame->data[1] + y * frame->linesize[1];
+			for (int x = 0; x < w / 2; ++x) {
+				uv[2 * x + 0] = 90;
+				uv[2 * x + 1] = 235;
+			}
+		}
 	}
 	return frame;
 }
@@ -141,7 +148,7 @@ static struct pl_frame makeRenderTargetFrame(pl_tex tex, int w, int h)
 	return f;
 }
 
-static bool verifyNonUniformPixels(pl_gpu gpu, pl_tex tex)
+static bool verifyRenderedRedPattern(pl_gpu gpu, pl_tex tex, double *out_r, double *out_g, double *out_b)
 {
 	std::vector<uint8_t> patch(64 * 64 * 4, 0);
 	struct pl_tex_transfer_params dl = {};
@@ -150,7 +157,21 @@ static bool verifyNonUniformPixels(pl_gpu gpu, pl_tex tex)
 	dl.ptr = patch.data();
 	if (!pl_tex_download(gpu, &dl))
 		return false;
-	return std::any_of(patch.begin(), patch.end(), [](uint8_t b) { return b != 0 && b != 255; });
+	const bool non_uniform = std::any_of(patch.begin(), patch.end(), [](uint8_t b) { return b != 0 && b != 255; });
+	double sum_r = 0.0, sum_g = 0.0, sum_b = 0.0;
+	constexpr size_t n_px = 64 * 64;
+	for (size_t i = 0; i < n_px; ++i) {
+		sum_r += patch[i * 4 + 0];
+		sum_g += patch[i * 4 + 1];
+		sum_b += patch[i * 4 + 2];
+	}
+	const double mean_r = sum_r / static_cast<double>(n_px);
+	const double mean_g = sum_g / static_cast<double>(n_px);
+	const double mean_b = sum_b / static_cast<double>(n_px);
+	if (out_r) *out_r = mean_r;
+	if (out_g) *out_g = mean_g;
+	if (out_b) *out_b = mean_b;
+	return non_uniform && (mean_r > mean_b + 60.0) && (mean_r > mean_g + 30.0);
 }
 
 #ifdef Q_OS_WIN
@@ -443,13 +464,16 @@ int main(int argc, char **argv)
 				}
 				auto t1 = std::chrono::steady_clock::now();
 				double total_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
-				const bool px_ok = verifyNonUniformPixels(gpu, dst_tex);
+				double mean_r = 0.0, mean_g = 0.0, mean_b = 0.0;
+				const bool px_ok = verifyRenderedRedPattern(gpu, dst_tex, &mean_r, &mean_g, &mean_b);
 				if (!px_ok) {
-					std::fprintf(stderr, "FAIL: %s rendered uniform/empty pixels\n", label);
+					std::fprintf(stderr, "FAIL: %s pixel/color check failed (RGB=%.0f,%.0f,%.0f)\n",
+					             label, mean_r, mean_g, mean_b);
 					ok = false;
 				}
-				std::printf("  %-34s %7.3f ms/frame  (%d frames, %s, pixel_check=%s)\n",
-				            label, total_ms / kFrames, kFrames, desc, px_ok ? "OK" : "FAIL");
+				std::printf("  %-34s %7.3f ms/frame  (%d frames, %s, pixel_check=%s, RGB=(%.0f,%.0f,%.0f))\n",
+				            label, total_ms / kFrames, kFrames, desc, px_ok ? "OK" : "FAIL",
+				            mean_r, mean_g, mean_b);
 			};
 
 			// SDR NV12 -> BGRA zero-copy (2K & 4K SS)

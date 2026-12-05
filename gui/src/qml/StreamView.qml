@@ -648,15 +648,8 @@ Item {
 
                     InlineDockPill {
                         id: closeButton
-                        danger: true
-                        text: "×  " + qsTr("End")
-                        down: activeFocus
-                        onClicked: {
-                            if (Chiaki.session)
-                                Chiaki.window.close();
-                            else
-                                root.showMainView();
-                        }
+                        text: "←  " + qsTr("Back")
+                        onClicked: menuController.close()
                         KeyNavigation.right: volumeSlider
                         Keys.onReturnPressed: clicked()
                         Keys.onEscapePressed: menuController.close()

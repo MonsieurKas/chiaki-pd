@@ -48,19 +48,66 @@ Pane {
         return br + " · " + codec;
     }
 
+    readonly property var quickUpscalerOptions: [
+        { label: qsTr("RTX VSR (NVIDIA AI)"), shortLabel: "RTX VSR", preset: 5, upscaler: 15 },
+        { label: qsTr("FSRCNNX 16 (Neural HQ)"), shortLabel: "FSRCNNX 16", preset: 5, upscaler: 13 },
+        { label: qsTr("FSRCNNX 8 (Neural Fast)"), shortLabel: "FSRCNNX 8", preset: 5, upscaler: 12 },
+        { label: qsTr("NIS (NVIDIA Image Scaling)"), shortLabel: "NIS", preset: 5, upscaler: 14 },
+        { label: qsTr("FSR (AMD FidelityFX)"), shortLabel: "FSR", preset: 5, upscaler: 11 },
+        { label: qsTr("Native (High Quality)"), shortLabel: "Native", preset: 2, upscaler: 9 },
+        { label: qsTr("EwaLanczosSharpest"), shortLabel: "EwaLanczosSharpest", preset: 5, upscaler: 10 },
+        { label: qsTr("EwaLanczosSharp"), shortLabel: "EwaLanczosSharp", preset: 5, upscaler: 9 },
+        { label: qsTr("EwaLanczos"), shortLabel: "EwaLanczos", preset: 5, upscaler: 8 },
+        { label: qsTr("Lanczos"), shortLabel: "Lanczos", preset: 5, upscaler: 7 },
+        { label: qsTr("Catmull Rom"), shortLabel: "Catmull Rom", preset: 5, upscaler: 6 },
+        { label: qsTr("Gaussian"), shortLabel: "Gaussian", preset: 5, upscaler: 5 },
+        { label: qsTr("Bicubic"), shortLabel: "Bicubic", preset: 5, upscaler: 4 },
+        { label: qsTr("Oversample"), shortLabel: "Oversample", preset: 5, upscaler: 3 },
+        { label: qsTr("Bilinear"), shortLabel: "Bilinear", preset: 5, upscaler: 2 },
+        { label: qsTr("Nearest"), shortLabel: "Nearest", preset: 5, upscaler: 1 },
+        { label: qsTr("Custom Shader"), shortLabel: "Custom", preset: 5, upscaler: 0 }
+    ]
+
+    readonly property var quickUpscalerLabels: [
+        qsTr("RTX VSR (NVIDIA AI)"),
+        qsTr("FSRCNNX 16 (Neural HQ)"),
+        qsTr("FSRCNNX 8 (Neural Fast)"),
+        qsTr("NIS (NVIDIA Image Scaling)"),
+        qsTr("FSR (AMD FidelityFX)"),
+        qsTr("Native (High Quality)"),
+        qsTr("EwaLanczosSharpest"),
+        qsTr("EwaLanczosSharp"),
+        qsTr("EwaLanczos"),
+        qsTr("Lanczos"),
+        qsTr("Catmull Rom"),
+        qsTr("Gaussian"),
+        qsTr("Bicubic"),
+        qsTr("Oversample"),
+        qsTr("Bilinear"),
+        qsTr("Nearest"),
+        qsTr("Custom Shader")
+    ]
+
+    readonly property int quickUpscalerCurrentIndex: {
+        if (Chiaki.settings.videoPreset === 5) {
+            for (let i = 0; i < quickUpscalerOptions.length; ++i) {
+                if (quickUpscalerOptions[i].preset === 5 && quickUpscalerOptions[i].upscaler === Chiaki.settings.placeboUpscaler)
+                    return i;
+            }
+            return 0;
+        }
+        if (Chiaki.settings.videoPreset === 4)
+            return 1;
+        if (Chiaki.settings.videoPreset === 3)
+            return 2;
+        return 5;
+    }
+
     readonly property string activeUpscalerLabel: {
         const targets = ["Auto", "1080p", "2K QHD", "4K UHD"];
         const target = targets[Chiaki.settings.upscaleTarget] || "Auto";
-        if (Chiaki.settings.videoPreset === 5) {
-            if (Chiaki.settings.placeboUpscaler === 14) return "NIS → " + target;
-            if (Chiaki.settings.placeboUpscaler === 15) return "RTX VSR → " + target;
-            if (Chiaki.settings.placeboUpscaler === 11) return "FSR → " + target;
-            if (Chiaki.settings.placeboUpscaler === 12 || Chiaki.settings.placeboUpscaler === 13) return "FSRCNNX → " + target;
-            return "Custom → " + target;
-        }
-        if (Chiaki.settings.videoPreset === 4 || Chiaki.settings.videoPreset === 3)
-            return "FSRCNNX → " + target;
-        return "Native → " + target;
+        const opt = quickUpscalerOptions[quickUpscalerCurrentIndex];
+        return (opt ? opt.shortLabel : "Native") + " → " + target;
     }
 
     readonly property string activeRendererLabel: {
@@ -83,16 +130,16 @@ Pane {
             : qsTr("%1 Gamepads").arg(Chiaki.controllers.length);
     }
 
-    function applyQuickUpscaler(upscalerIndex) {
+    function applyQuickUpscalerOption(index) {
+        const opt = quickUpscalerOptions[index];
+        if (!opt)
+            return;
         Chiaki.settings.autoOptimizeEnabled = false;
-        Chiaki.settings.placeboUpscaler = upscalerIndex;
-        if (upscalerIndex >= 11) {
-            Chiaki.settings.videoPreset = 5;
-            Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.Custom;
-        } else {
-            Chiaki.settings.videoPreset = 2;
-            Chiaki.window.videoPreset = ChiakiWindow.VideoPreset.HighQuality;
-        }
+        Chiaki.settings.placeboUpscaler = opt.upscaler;
+        Chiaki.settings.videoPreset = opt.preset;
+        Chiaki.window.videoPreset = opt.preset === 5
+            ? ChiakiWindow.VideoPreset.Custom
+            : ChiakiWindow.VideoPreset.HighQuality;
     }
 
     function selectFirstVisibleHost() {
@@ -1459,10 +1506,10 @@ Pane {
                             }
                         }
 
-                        // Card 2: Instant Quick Controls (1-Click Upscaler & Target)
+                        // Card 2: Instant Quick Controls (1-Click Upscaler, Target & Quality Shaders)
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 174
+                            Layout.preferredHeight: 204
                             radius: 22
                             color: "#DC0A0F1C"
                             border.width: 1
@@ -1484,9 +1531,9 @@ Pane {
                             ColumnLayout {
                                 anchors {
                                     fill: parent
-                                    margins: 18
+                                    margins: 16
                                 }
-                                spacing: 10
+                                spacing: 8
 
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -1532,30 +1579,17 @@ Pane {
                                     }
                                 }
 
-                                // 1-Click Upscaler Pills
-                                RowLayout {
+                                // Upscaler Dropdown (all upscalers)
+                                C.ComboBox {
+                                    id: quickUpscalerCombo
                                     Layout.fillWidth: true
-                                    spacing: 8
-
-                                    SegPill {
-                                        text: "NIS"
-                                        active: Chiaki.settings.videoPreset === 5 && Chiaki.settings.placeboUpscaler === 14
-                                        onClicked: consolePane.applyQuickUpscaler(14)
-                                    }
-                                    SegPill {
-                                        text: "FSR"
-                                        active: Chiaki.settings.videoPreset === 5 && Chiaki.settings.placeboUpscaler === 11
-                                        onClicked: consolePane.applyQuickUpscaler(11)
-                                    }
-                                    SegPill {
-                                        text: "RTX VSR"
-                                        active: Chiaki.settings.videoPreset === 5 && Chiaki.settings.placeboUpscaler === 15
-                                        onClicked: consolePane.applyQuickUpscaler(15)
-                                    }
-                                    SegPill {
-                                        text: "Native"
-                                        active: Chiaki.settings.videoPreset !== 5
-                                        onClicked: consolePane.applyQuickUpscaler(9)
+                                    implicitHeight: 36
+                                    font.pixelSize: 13
+                                    model: consolePane.quickUpscalerLabels
+                                    currentIndex: consolePane.quickUpscalerCurrentIndex
+                                    onActivated: (index) => {
+                                        consolePane.applyQuickUpscalerOption(index);
+                                        consolePane.forceActiveFocus();
                                     }
                                 }
 
@@ -1594,6 +1628,40 @@ Pane {
                                         onClicked: {
                                             Chiaki.settings.autoOptimizeEnabled = false;
                                             Chiaki.settings.upscaleTarget = 3;
+                                        }
+                                    }
+                                }
+
+                                // 1-Click Quality Shader Pills (CfL, SSim, CAS)
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    SegPill {
+                                        text: Chiaki.settings.chromaReconstructionEnabled ? qsTr("CfL: ON") : qsTr("CfL: OFF")
+                                        active: Chiaki.settings.chromaReconstructionEnabled
+                                        onClicked: {
+                                            Chiaki.settings.autoOptimizeEnabled = false;
+                                            Chiaki.settings.chromaReconstructionEnabled = !Chiaki.settings.chromaReconstructionEnabled;
+                                        }
+                                    }
+                                    SegPill {
+                                        text: Chiaki.settings.ssimDownscalerEnabled ? qsTr("SSim: ON") : qsTr("SSim: OFF")
+                                        active: Chiaki.settings.ssimDownscalerEnabled
+                                        onClicked: {
+                                            Chiaki.settings.autoOptimizeEnabled = false;
+                                            Chiaki.settings.ssimDownscalerEnabled = !Chiaki.settings.ssimDownscalerEnabled;
+                                        }
+                                    }
+                                    SegPill {
+                                        text: Chiaki.settings.casSharpness > 0
+                                            ? qsTr("CAS: %1%").arg(Chiaki.settings.casSharpness)
+                                            : qsTr("CAS: OFF")
+                                        active: Chiaki.settings.casSharpness > 0
+                                        onClicked: {
+                                            Chiaki.settings.autoOptimizeEnabled = false;
+                                            const cur = Chiaki.settings.casSharpness;
+                                            Chiaki.settings.casSharpness = cur < 30 ? 30 : (cur < 60 ? 60 : (cur < 100 ? 100 : 0));
                                         }
                                     }
                                 }
