@@ -581,13 +581,16 @@ bool D3D11VkImporter::mapFrame(const AVFrame *av_frame, struct pl_frame *out_fra
 	out_frame->crop = { 0.0f, 0.0f, static_cast<float>(src.width), static_cast<float>(src.height) };
 	pl_color_space_from_avframe(&out_frame->color, av_frame);
 
+	const pl_fmt tex_fmt = slot.tex->params.format;
 	out_frame->num_planes = 1;
 	out_frame->planes[0].texture = slot.tex;
-	out_frame->planes[0].components = 3;
-	out_frame->planes[0].component_mapping[0] = 0;
-	out_frame->planes[0].component_mapping[1] = 1;
-	out_frame->planes[0].component_mapping[2] = 2;
-	out_frame->planes[0].component_mapping[3] = -1;
+	out_frame->planes[0].components = tex_fmt ? tex_fmt->num_components : 4;
+	for (int c = 0; c < 4; ++c) {
+		if (tex_fmt && c < tex_fmt->num_components && tex_fmt->sample_order[c] != PL_CHANNEL_A)
+			out_frame->planes[0].component_mapping[c] = tex_fmt->sample_order[c];
+		else
+			out_frame->planes[0].component_mapping[c] = PL_CHANNEL_NONE;
+	}
 	out_frame->repr = pl_color_repr_rgb;
 	out_frame->repr.alpha = PL_ALPHA_NONE;
 	if (src.dxgi_format == DXGI_FORMAT_R10G10B10A2_UNORM) {

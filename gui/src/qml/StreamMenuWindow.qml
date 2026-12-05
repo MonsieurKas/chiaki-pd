@@ -178,16 +178,9 @@ Window {
 
                 DockPill {
                     id: closeButton
-                    danger: true
-                    text: "×  " + qsTr("End")
-                    down: activeFocus
+                    text: "←  " + qsTr("Back")
                     activeFocusOnTab: true
-                    onClicked: {
-                        if (Chiaki.session)
-                            Chiaki.window.close();
-                        else
-                            streamMenuWindow.mainViewRequested();
-                    }
+                    onClicked: streamMenuWindow.closeRequested()
                     KeyNavigation.right: volumeSlider
                     Keys.onReturnPressed: clicked()
                     Keys.onEscapePressed: streamMenuWindow.closeRequested()
