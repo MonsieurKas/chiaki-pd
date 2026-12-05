@@ -2151,6 +2151,24 @@ static bool map_frame(pl_gpu gpu, pl_tex *tex,
                       struct pl_frame *out_frame) {
   AVFrame *frame = reinterpret_cast<AVFrame *>(src->frame_data);
   QmlMainWindow *q = reinterpret_cast<QmlMainWindow *>(frame->opaque);
+#ifdef Q_OS_WIN
+  if (extractD3D11VkFramePayload(frame) != nullptr) {
+    if (!q || !q->mapD3D11SharedFrame(frame, out_frame)) {
+      qCWarning(chiakiGui) << "Failed to map D3D11->Vulkan shared AVFrame!";
+      if (q && q->getBackend())
+        q->getBackend()->disableD3D11VkZeroCopy();
+      av_frame_free(&frame);
+      return false;
+    }
+    if (out_frame->num_planes <= 0) {
+      qCInfo(chiakiGui) << "Mapped D3D11->Vulkan frame contains no planes, dropping";
+      q->unmapD3D11SharedFrame(frame);
+      av_frame_free(&frame);
+      return false;
+    }
+    return true;
+  }
+#endif
   pl_avframe_params av_params{
       .frame = frame,
       .tex = tex,
@@ -2188,8 +2206,17 @@ static bool map_frame(pl_gpu gpu, pl_tex *tex,
 
 static void unmap_frame(pl_gpu gpu, struct pl_frame *frame,
                         const struct pl_source_frame *src) {
-  pl_unmap_avframe(gpu, frame);
   AVFrame *av_frame = reinterpret_cast<AVFrame *>(src->frame_data);
+#ifdef Q_OS_WIN
+  if (extractD3D11VkFramePayload(av_frame) != nullptr) {
+    QmlMainWindow *q = av_frame ? reinterpret_cast<QmlMainWindow *>(av_frame->opaque) : nullptr;
+    if (q)
+      q->unmapD3D11SharedFrame(av_frame);
+    av_frame_free(&av_frame);
+    return;
+  }
+#endif
+  pl_unmap_avframe(gpu, frame);
   av_frame_free(&av_frame);
 }
 
@@ -2385,6 +2412,26 @@ static const struct pl_hook *load_mpv_hook(pl_gpu gpu, const QString &path) {
       gpu, shader.constData(), static_cast<size_t>(shader.size()));
   if (!hook)
     qCWarning(chiakiGui) << "Failed to parse shader resource" << path;
+  return hook;
+}
+
+static const struct pl_hook *load_cas_hook(pl_gpu gpu, int strength_pct) {
+  if (!gpu || strength_pct <= 0)
+    return nullptr;
+  QFile file(QStringLiteral(":/shaders/CAS.glsl"));
+  if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    qCWarning(chiakiGui) << "Failed to open shader resource :/shaders/CAS.glsl";
+    return nullptr;
+  }
+  const double sharpness = qBound(0, strength_pct, 100) / 100.0;
+  QByteArray shader = file.readAll();
+  const QByteArray replacement =
+      QByteArray("#define CAS_SHARPNESS ") + QByteArray::number(sharpness, 'f', 3);
+  shader.replace("#define CAS_SHARPNESS 0.30", replacement);
+  const struct pl_hook *hook = pl_mpv_user_shader_parse(
+      gpu, shader.constData(), static_cast<size_t>(shader.size()));
+  if (!hook)
+    qCWarning(chiakiGui) << "Failed to parse CAS shader with strength" << strength_pct;
   return hook;
 }
 
@@ -2595,7 +2642,16 @@ QmlMainWindow::~QmlMainWindow() {
 #endif
 
   if (pl_gpu gpu = placeboGpu()) {
-    pl_unmap_avframe(gpu, &direct_frame);
+#ifdef Q_OS_WIN
+    if (direct_d3d11_avframe) {
+      d3d11_vk_importer.unmapFrame(direct_d3d11_avframe);
+      av_frame_free(&direct_d3d11_avframe);
+      direct_frame = {};
+    } else
+#endif
+    {
+      pl_unmap_avframe(gpu, &direct_frame);
+    }
     if (quick_tex)
       pl_tex_destroy(gpu, &quick_tex);
     if (upscale_target_tex)
@@ -2665,6 +2721,14 @@ QmlMainWindow::~QmlMainWindow() {
   pl_mpv_user_shader_destroy(&nis_hook);
   pl_mpv_user_shader_destroy(&fsrcnnx_hook_8);
   pl_mpv_user_shader_destroy(&fsrcnnx_hook_16);
+  pl_mpv_user_shader_destroy(&cfl_chroma_hook);
+  pl_mpv_user_shader_destroy(&ssim_downscaler_hook);
+  pl_mpv_user_shader_destroy(&cas_hook);
+  cas_hook_strength_pct = -1;
+#ifdef Q_OS_WIN
+  d3d11_vk_zero_copy_supported.storeRelease(0);
+  d3d11_vk_importer.shutdown();
+#endif
   if (render_backend == RenderBackend::Vulkan) {
     pl_vulkan_destroy(&placebo_vulkan);
     pl_vk_inst_destroy(&placebo_vk_inst);
@@ -5125,6 +5189,12 @@ void QmlMainWindow::init(Settings *settings, bool exit_app_on_stream_exit) {
           VK_KHR_VIDEO_DECODE_QUEUE_EXTENSION_NAME,
           VK_KHR_VIDEO_DECODE_H264_EXTENSION_NAME,
           VK_KHR_VIDEO_DECODE_H265_EXTENSION_NAME,
+#ifdef Q_OS_WIN
+          VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
+          VK_KHR_EXTERNAL_MEMORY_WIN32_EXTENSION_NAME,
+          VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
+          VK_KHR_EXTERNAL_SEMAPHORE_WIN32_EXTENSION_NAME,
+#endif
       };
 
       struct pl_vulkan_params vulkan_params = {
@@ -5133,12 +5203,16 @@ void QmlMainWindow::init(Settings *settings, bool exit_app_on_stream_exit) {
           .allow_software = true,
           PL_VULKAN_DEFAULTS.extra_queues = VK_QUEUE_VIDEO_DECODE_BIT_KHR,
           .opt_extensions = opt_dev_extensions,
-          .num_opt_extensions = 4,
+          .num_opt_extensions = static_cast<int>(sizeof(opt_dev_extensions) / sizeof(opt_dev_extensions[0])),
       };
       placebo_vulkan = pl_vulkan_create(placebo_log, &vulkan_params);
       if (!placebo_vulkan) {
         fallbackToOpenGL(QStringLiteral("Failed to create Vulkan device"));
       } else {
+#ifdef Q_OS_WIN
+        d3d11_vk_zero_copy_supported.storeRelease(
+            d3d11_vk_importer.initialize(placebo_vulkan) ? 1 : 0);
+#endif
 
 #define GET_PROC(name_)                                                        \
   {                                                                            \
@@ -5457,6 +5531,12 @@ renderer_backend_ready:
       placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_8-0-4-1.glsl"));
   this->fsrcnnx_hook_16 = load_mpv_hook(
       placeboGpu(), QStringLiteral(":/shaders/FSRCNNX_x2_16-0-4-1.glsl"));
+  this->cfl_chroma_hook = load_mpv_hook(
+      placeboGpu(), QStringLiteral(":/shaders/CfL_Prediction.glsl"));
+  this->ssim_downscaler_hook = load_mpv_hook(
+      placeboGpu(), QStringLiteral(":/shaders/SSimDownscaler.glsl"));
+  this->cas_hook_strength_pct = cached_cas_sharpness.loadAcquire();
+  this->cas_hook = load_cas_hook(placeboGpu(), this->cas_hook_strength_pct);
 
   switch (settings->GetPlaceboPreset()) {
   case PlaceboPreset::Fast:
@@ -6299,6 +6379,11 @@ void QmlMainWindow::refreshCachedPlaceboSettings() {
       static_cast<int>(settings->GetUpscaleTarget()));
   cached_video_preset.storeRelease(
       static_cast<int>(settings->GetPlaceboPreset()));
+  cached_chroma_reconstruction.storeRelease(
+      settings->GetChromaReconstructionEnabled() ? 1 : 0);
+  cached_ssim_downscaler.storeRelease(
+      settings->GetSsimDownscalerEnabled() ? 1 : 0);
+  cached_cas_sharpness.storeRelease(settings->GetCasSharpness());
   cached_display_target_trc.storeRelease(settings->GetDisplayTargetTrc());
   cached_display_target_prim.storeRelease(settings->GetDisplayTargetPrim());
   cached_display_target_peak.storeRelease(settings->GetDisplayTargetPeak());
@@ -7294,16 +7379,23 @@ void QmlMainWindow::render() {
       bool invalid_render_params = false;
       {
         QMutexLocker locker(&placebo_state_mutex);
-        this->renderparams_opts->params = pl_render_default_params;
-        if (pl_render_default_params.deinterlace_params)
+        this->renderparams_opts->params = pl_render_high_quality_params;
+        if (pl_render_high_quality_params.deinterlace_params)
           this->renderparams_opts->params.deinterlace_params =
-              pl_render_default_params.deinterlace_params;
+              pl_render_high_quality_params.deinterlace_params;
         while (i.hasNext()) {
           i.next();
-          if ((i.key() == QLatin1String("upscaler") ||
-               i.key() == QLatin1String("plane_upscaler")) &&
+          if (i.key() == QLatin1String("upscaler") &&
               uses_custom_upscale_hook(configured_upscaler)) {
             continue;
+          }
+          if (i.key() == QLatin1String("plane_upscaler")) {
+            const QString val = i.value().trimmed();
+            if (val.isEmpty() || val == QLatin1String("none")) {
+              this->renderparams_opts->params.plane_upscaler =
+                  pl_render_high_quality_params.upscaler;
+              continue;
+            }
           }
           if (!pl_options_set_str(this->renderparams_opts,
                                   i.key().toUtf8().constData(),
@@ -7405,26 +7497,52 @@ void QmlMainWindow::render() {
       direct_pending_delivery_us = 0;
       reset_direct_frame = direct_frame_reset.fetchAndStoreRelaxed(0) != 0;
     }
-    if (reset_direct_frame) {
+    auto unmapDirectFrame = [this]() {
+#ifdef Q_OS_WIN
+      if (direct_d3d11_avframe) {
+        d3d11_vk_importer.unmapFrame(direct_d3d11_avframe);
+        av_frame_free(&direct_d3d11_avframe);
+        direct_frame = {};
+        return;
+      }
+#endif
       pl_unmap_avframe(placeboGpu(), &direct_frame);
       direct_frame = {};
+    };
+    if (reset_direct_frame) {
+      unmapDirectFrame();
     }
     if (incoming) {
       active_frame_is_new_video = true;
       active_frame_delivery_us = incoming_delivery_us;
-      pl_unmap_avframe(placeboGpu(), &direct_frame);
-      direct_frame = {};
-      pl_avframe_params avparams = {};
-      avparams.frame = incoming;
-      avparams.tex = placebo_tex.data();
-      if (!pl_map_avframe_ex(placeboGpu(), &direct_frame, &avparams)) {
-        qCWarning(chiakiGui) << "Failed to map direct video frame";
-        pl_unmap_avframe(placeboGpu(), &direct_frame);
-        direct_frame = {};
-        if (backend && backend->zeroCopy())
-          backend->disableZeroCopy();
+      unmapDirectFrame();
+#ifdef Q_OS_WIN
+      if (extractD3D11VkFramePayload(incoming) != nullptr) {
+        if (!d3d11_vk_importer.mapFrame(incoming, &direct_frame)) {
+          qCWarning(chiakiGui) << "Failed to map direct D3D11->Vulkan shared video frame";
+          direct_frame = {};
+          if (backend)
+            backend->disableD3D11VkZeroCopy();
+          av_frame_free(&incoming);
+        } else {
+          direct_d3d11_avframe = incoming;
+          incoming = nullptr;
+        }
+      } else
+#endif
+      {
+        pl_avframe_params avparams = {};
+        avparams.frame = incoming;
+        avparams.tex = placebo_tex.data();
+        if (!pl_map_avframe_ex(placeboGpu(), &direct_frame, &avparams)) {
+          qCWarning(chiakiGui) << "Failed to map direct video frame";
+          pl_unmap_avframe(placeboGpu(), &direct_frame);
+          direct_frame = {};
+          if (backend && backend->zeroCopy())
+            backend->disableZeroCopy();
+        }
+        av_frame_free(&incoming);
       }
-      av_frame_free(&incoming);
     }
     direct_render_frame = direct_frame;
     frame_mix = {};
@@ -8266,10 +8384,38 @@ void QmlMainWindow::render() {
     if (pl_gpu gpu = placeboGpu())
       pl_tex_destroy(gpu, &upscale_target_tex);
   }
-  const struct pl_hook *active_hooks[] = {fsrcnnx_hook};
+  const int desired_cas = cached_cas_sharpness.loadAcquire();
+  if (desired_cas != cas_hook_strength_pct) {
+    pl_mpv_user_shader_destroy(&cas_hook);
+    cas_hook = load_cas_hook(placeboGpu(), desired_cas);
+    cas_hook_strength_pct = desired_cas;
+  }
+
+  const bool allow_quality_hooks = (active_video_preset != VideoPreset::Fast);
+  const bool use_cfl = allow_quality_hooks &&
+                       cached_chroma_reconstruction.loadAcquire() != 0 &&
+                       cfl_chroma_hook != nullptr;
+  const bool use_ssim = allow_quality_hooks &&
+                        cached_ssim_downscaler.loadAcquire() != 0 &&
+                        ssim_downscaler_hook != nullptr;
+  const bool nis_active = (fsrcnnx_hook == nis_hook && nis_hook != nullptr);
+  const bool use_cas = allow_quality_hooks && desired_cas > 0 &&
+                       !nis_active && cas_hook != nullptr;
+
+  const struct pl_hook *single_pass_hooks[4] = {};
+  int single_pass_hook_count = 0;
+  const struct pl_hook *pass1_hooks[4] = {};
+  int pass1_hook_count = 0;
+  const struct pl_hook *pass2_hooks[4] = {};
+  int pass2_hook_count = 0;
+
+  if (use_cfl) {
+    single_pass_hooks[single_pass_hook_count++] = cfl_chroma_hook;
+    pass1_hooks[pass1_hook_count++] = cfl_chroma_hook;
+  }
   if (fsrcnnx_hook) {
-    params.hooks = active_hooks;
-    params.num_hooks = 1;
+    single_pass_hooks[single_pass_hook_count++] = fsrcnnx_hook;
+    pass1_hooks[pass1_hook_count++] = fsrcnnx_hook;
     switch (active_video_preset) {
     case VideoPreset::HighQualitySpatial:
       if (fsrcnnx_hook == fsr_hook)
@@ -8309,6 +8455,18 @@ void QmlMainWindow::render() {
     default:
       break;
     }
+  }
+  if (use_ssim) {
+    single_pass_hooks[single_pass_hook_count++] = ssim_downscaler_hook;
+    pass2_hooks[pass2_hook_count++] = ssim_downscaler_hook;
+  }
+  if (use_cas) {
+    single_pass_hooks[single_pass_hook_count++] = cas_hook;
+    pass2_hooks[pass2_hook_count++] = cas_hook;
+  }
+  if (single_pass_hook_count > 0) {
+    params.hooks = single_pass_hooks;
+    params.num_hooks = single_pass_hook_count;
   }
 
   for (int i = 0; i < frame_mix.num_frames; i++) {
@@ -8407,8 +8565,10 @@ void QmlMainWindow::render() {
       pass1_params.error_diffusion = nullptr;
       pass1_params.blend_params = nullptr;
       pass1_params.background_transparency = 0.0f;
+      pass1_params.hooks = pass1_hook_count > 0 ? pass1_hooks : nullptr;
+      pass1_params.num_hooks = pass1_hook_count;
 
-      struct pl_render_params present_params = pl_render_default_params;
+      struct pl_render_params present_params = pl_render_high_quality_params;
       present_params.upscaler =
           (!uses_custom_upscale_hook(configured_upscaler) && params.upscaler)
               ? params.upscaler
@@ -8428,8 +8588,8 @@ void QmlMainWindow::render() {
       present_params.background_transparency = params.background_transparency;
       present_params.corner_rounding = params.corner_rounding;
       present_params.transparency = params.transparency;
-      present_params.hooks = nullptr;
-      present_params.num_hooks = 0;
+      present_params.hooks = pass2_hook_count > 0 ? pass2_hooks : nullptr;
+      present_params.num_hooks = pass2_hook_count;
       present_params.frame_mixer = nullptr;
       present_params.deband_params = nullptr;
       present_params.peak_detect_params = nullptr;

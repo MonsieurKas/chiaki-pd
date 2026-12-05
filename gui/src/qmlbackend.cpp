@@ -198,6 +198,10 @@ static inline bool frame_has_planes(const AVFrame *frame)
 {
     if (!frame)
         return false;
+#ifdef Q_OS_WINDOWS
+    if (extractD3D11VkFramePayload(frame) != nullptr)
+        return true;
+#endif
     if (frame->hw_frames_ctx)
         return true; // zero copy frames still map via hw context
     const int planes = av_pix_fmt_count_planes(static_cast<AVPixelFormat>(frame->format));
@@ -476,6 +480,13 @@ bool QmlBackend::prepareFrameForPresentation(ChiakiFfmpegFrame &frame, bool use_
         return false;
 
 #ifdef Q_OS_WINDOWS
+    const bool allow_d3d11_vk_zc = !use_opengl_renderer
+        && !disable_zero_copy
+        && disable_d3d11_vk_zero_copy.loadAcquire() == 0
+        && window
+        && window->supportsD3D11VkZeroCopy();
+    rtx_vsr_processor.setZeroCopyOutputEnabled(allow_d3d11_vk_zc);
+
     const bool rtx_vsr_selected = window
         ? (static_cast<QmlMainWindow::VideoPreset>(window->cached_video_preset.loadAcquire()) == QmlMainWindow::VideoPreset::Custom
            && static_cast<PlaceboUpscaler>(window->cached_placebo_upscaler.loadAcquire()) == PlaceboUpscaler::RtxVsr)
@@ -615,6 +626,7 @@ void QmlBackend::teardownSession()
 #ifdef Q_OS_WINDOWS
     rtx_vsr_processor.shutdown();
     logged_rtx_vsr_fallback = false;
+    disable_d3d11_vk_zero_copy.storeRelease(0);
 #endif
 }
 
@@ -3177,19 +3189,28 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
     // 1. Hardware decoder & zero-copy
     const QStringList decoders = settings_qml->availableDecoders();
     QString chosenDecoder;
-#ifdef Q_OS_WINDOWS
-    const QStringList preferredDecoders = { QStringLiteral("d3d11va"), QStringLiteral("dxva2"), QStringLiteral("cuda"), QStringLiteral("vulkan") };
+#if defined(Q_OS_WINDOWS)
+    const bool hasAnyHwDecoder = decoders.contains(QStringLiteral("vulkan"))
+        || decoders.contains(QStringLiteral("d3d11va"))
+        || decoders.contains(QStringLiteral("cuda"))
+        || decoders.contains(QStringLiteral("dxva2"));
+    if (hasAnyHwDecoder)
+        chosenDecoder = QStringLiteral("auto");
 #elif defined(Q_OS_MACOS)
     const QStringList preferredDecoders = { QStringLiteral("videotoolbox"), QStringLiteral("vulkan") };
-#else
-    const QStringList preferredDecoders = { QStringLiteral("vaapi"), QStringLiteral("vulkan"), QStringLiteral("vdpau") };
-#endif
     for (const QString &cand : preferredDecoders) {
         if (decoders.contains(cand)) {
             chosenDecoder = cand;
             break;
         }
     }
+#else
+    const bool hasAnyHwDecoder = decoders.contains(QStringLiteral("vulkan"))
+        || decoders.contains(QStringLiteral("vaapi"))
+        || decoders.contains(QStringLiteral("vdpau"));
+    if (hasAnyHwDecoder)
+        chosenDecoder = QStringLiteral("auto");
+#endif
     settings_qml->setDecoder(chosenDecoder);
     const bool useZeroCopy = !chosenDecoder.isEmpty();
     settings_qml->setUseZeroCopy(useZeroCopy);
@@ -3206,7 +3227,7 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
 
     // 3. Stream quality profiles (PS5 & PS4, Local & Remote)
     const bool weakCpuAndNoHw = !useZeroCopy && cpu.threads < 4;
-    const int localBitratePs5 = net.isWifi ? 35000 : ((net.linkSpeedMbps > 0 && net.linkSpeedMbps < 200) ? 30000 : 50000);
+    const int localBitratePs5 = net.isWifi ? 35000 : ((net.linkSpeedMbps > 0 && net.linkSpeedMbps < 200) ? 30000 : 70000);
     const int remoteBitratePs5 = weakCpuAndNoHw ? 12000 : (net.isWifi ? 15000 : 20000);
     const int localBitratePs4 = net.isWifi ? 25000 : 35000;
     const int remoteBitratePs4 = net.isWifi ? 10000 : 15000;
@@ -3229,23 +3250,38 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
     settings_qml->setFpsRemotePS4(CHIAKI_VIDEO_FPS_PRESET_60);
     settings_qml->setBitrateRemotePS4(remoteBitratePs4);
 
-    // 4. Upscaler & target matching GPU + display
+    // 4. Upscaler, chroma/downscale reconstruction & target matching GPU + display
     settings_qml->setUpscaleTarget(static_cast<int>(UpscaleTarget::Auto));
+    settings_qml->setChromaReconstructionEnabled(isDedicatedGpu);
+    settings_qml->setSsimDownscalerEnabled(isDedicatedGpu);
     QString upscalerName;
-    if (isNvidia) {
+    int casStrength = 0;
+    if (isDedicatedGpu && screenPx.height() > 1080) {
+        settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::FSRCNNX16));
+        casStrength = 30;
+        settings_qml->setCasSharpness(casStrength);
+        settings_qml->setVideoPreset(static_cast<int>(PlaceboPreset::Custom));
+        if (window)
+            window->setVideoPreset(QmlMainWindow::VideoPreset::Custom);
+        upscalerName = QStringLiteral("FSRCNNX 16 + CfL + SSim + CAS 30%");
+    } else if (isNvidia) {
         settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::NIS));
+        settings_qml->setCasSharpness(0);
         settings_qml->setVideoPreset(static_cast<int>(PlaceboPreset::Custom));
         if (window)
             window->setVideoPreset(QmlMainWindow::VideoPreset::Custom);
-        upscalerName = QStringLiteral("NIS");
-    } else if (isAmd || screenPx.height() > 1080) {
+        upscalerName = QStringLiteral("NIS + CfL + SSim");
+    } else if (isAmd) {
         settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::FSR));
+        casStrength = 25;
+        settings_qml->setCasSharpness(casStrength);
         settings_qml->setVideoPreset(static_cast<int>(PlaceboPreset::Custom));
         if (window)
             window->setVideoPreset(QmlMainWindow::VideoPreset::Custom);
-        upscalerName = QStringLiteral("FSR");
+        upscalerName = QStringLiteral("FSR + CfL + SSim + CAS 25%");
     } else {
         settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::None));
+        settings_qml->setCasSharpness(0);
         settings_qml->setVideoPreset(static_cast<int>(PlaceboPreset::Fast));
         if (window)
             window->setVideoPreset(QmlMainWindow::VideoPreset::Fast);
@@ -3277,8 +3313,11 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
     const QString consoleText = targetPs5 ? QStringLiteral("PlayStation 5") : QStringLiteral("PlayStation 4");
     const QString streamProfileText = QStringLiteral("%1 · 60 FPS · %2 · %3 Mbps").arg(resLabel, codecLabel).arg(activeBitrateMbps);
     const QString upscalerText = QStringLiteral("%1 → Auto (%2×%3)").arg(upscalerName).arg(screenPx.width()).arg(screenPx.height());
+    const QString decoderLabel = chosenDecoder.isEmpty()
+        ? QStringLiteral("SW Decode")
+        : (chosenDecoder == QLatin1String("auto") ? QStringLiteral("AUTO (Vulkan / D3D11VA)") : chosenDecoder.toUpper());
     const QString pipelineText = QStringLiteral("Vulkan · VSync ON · %1 · Zero-Copy · Direct Map")
-        .arg(chosenDecoder.isEmpty() ? QStringLiteral("SW Decode") : chosenDecoder.toUpper());
+        .arg(decoderLabel);
     const QString audioWindowText = QStringLiteral("Audio %1 · Fullscreen · Auto-Hide Cursor").arg(audioBuf);
 
     QString summaryText = QStringLiteral(

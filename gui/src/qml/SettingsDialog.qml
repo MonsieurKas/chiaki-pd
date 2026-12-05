@@ -760,6 +760,50 @@ DialogView {
                                         }
                                     }
                                 }
+
+                                C.SettingsRow {
+                                    title: qsTr("Chroma Reconstruction (CfL)")
+                                    description: qsTr("Reconstructs crisp 4:4:4 chroma from 4:2:0 streams using luma edges (sharpens colored UI & text)")
+
+                                    C.CheckBox {
+                                        checked: Chiaki.settings.chromaReconstructionEnabled
+                                        onToggled: Chiaki.settings.chromaReconstructionEnabled = checked
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Perceptual Downscaler (SSim)")
+                                    description: qsTr("Preserves fine texture when downscaling 2× / 4K supersampled frames to your display")
+
+                                    C.CheckBox {
+                                        checked: Chiaki.settings.ssimDownscalerEnabled
+                                        onToggled: Chiaki.settings.ssimDownscalerEnabled = checked
+                                    }
+                                }
+
+                                C.SettingsRow {
+                                    title: qsTr("Adaptive Sharpening (CAS)")
+                                    description: qsTr("Contrast-adaptive post-sharpening without ringing (skipped when NIS is active)")
+
+                                    RowLayout {
+                                        spacing: 12
+                                        C.Slider {
+                                            Layout.preferredWidth: 200
+                                            from: 0
+                                            to: 100
+                                            stepSize: 5
+                                            value: Chiaki.settings.casSharpness
+                                            onMoved: Chiaki.settings.casSharpness = Math.round(value)
+                                        }
+                                        Label {
+                                            Layout.preferredWidth: 42
+                                            horizontalAlignment: Text.AlignRight
+                                            color: "#E2E8F0"
+                                            font.pixelSize: 13
+                                            text: Chiaki.settings.casSharpness + "%"
+                                        }
+                                    }
+                                }
                             }
 
                             C.SettingsCard {

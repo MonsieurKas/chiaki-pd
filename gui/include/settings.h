@@ -524,6 +524,15 @@ class Settings : public QObject
 		UpscaleTarget GetUpscaleTarget() const;
 		void SetUpscaleTarget(UpscaleTarget target);
 
+		bool GetChromaReconstructionEnabled() const;
+		void SetChromaReconstructionEnabled(bool enabled);
+
+		bool GetSsimDownscalerEnabled() const;
+		void SetSsimDownscalerEnabled(bool enabled);
+
+		int GetCasSharpness() const;
+		void SetCasSharpness(int sharpness);
+
 		PlaceboUpscaler GetPlaceboPlaneUpscaler() const;
 		void SetPlaceboPlaneUpscaler(PlaceboUpscaler upscaler);
 		
