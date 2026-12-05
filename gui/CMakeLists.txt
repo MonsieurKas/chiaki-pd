@@ -89,6 +89,8 @@ elseif(WIN32)
 		src/windowsWakeSleep.cpp
 		include/rtxvsrprocessor.h
 		src/rtxvsrprocessor.cpp
+		include/d3d11vkinterop.h
+		src/d3d11vkinterop.cpp
 	)
 endif()
 
@@ -158,6 +160,8 @@ if(CHIAKI_ENABLE_TESTS)
 		list(APPEND UPSCALE_BENCH_SOURCES
 			include/rtxvsrprocessor.h
 			src/rtxvsrprocessor.cpp
+			include/d3d11vkinterop.h
+			src/d3d11vkinterop.cpp
 		)
 	endif()
 	add_executable(chiaki-upscale-bench ${UPSCALE_BENCH_SOURCES})

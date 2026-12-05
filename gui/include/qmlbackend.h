@@ -189,6 +189,9 @@ public:
     bool zeroCopy()        { return !disable_zero_copy; };
     void disableZeroCopy() { disable_zero_copy = true; };
     void enableZeroCopy()  { disable_zero_copy = false; };
+#ifdef Q_OS_WINDOWS
+    void disableD3D11VkZeroCopy() { disable_d3d11_vk_zero_copy.storeRelease(1); }
+#endif
 
     Q_INVOKABLE void deleteHost(int index);
     Q_INVOKABLE void removeHost(int index, bool removeRegistration = true, bool hideDiscovered = true);
@@ -321,6 +324,7 @@ private:
 #elif defined(Q_OS_WINDOWS)
     WindowsWakeSleep *windows_wake_sleep = {};
     RtxVsrProcessor rtx_vsr_processor;
+    QAtomicInteger<int> disable_d3d11_vk_zero_copy{0};
     bool logged_rtx_vsr_fallback = false;
 #endif
     bool controller_mapping_default_mapping = false;

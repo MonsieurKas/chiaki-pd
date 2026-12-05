@@ -97,6 +97,9 @@ class QmlSettings : public QObject
     Q_PROPERTY(uint streamMenuShortcut4 READ streamMenuShortcut4 WRITE setStreamMenuShortcut4 NOTIFY streamMenuShortcut4Changed)
     Q_PROPERTY(int placeboUpscaler READ placeboUpscaler WRITE setPlaceboUpscaler NOTIFY placeboUpscalerChanged)
     Q_PROPERTY(int upscaleTarget READ upscaleTarget WRITE setUpscaleTarget NOTIFY upscaleTargetChanged)
+    Q_PROPERTY(bool chromaReconstructionEnabled READ chromaReconstructionEnabled WRITE setChromaReconstructionEnabled NOTIFY chromaReconstructionEnabledChanged)
+    Q_PROPERTY(bool ssimDownscalerEnabled READ ssimDownscalerEnabled WRITE setSsimDownscalerEnabled NOTIFY ssimDownscalerEnabledChanged)
+    Q_PROPERTY(int casSharpness READ casSharpness WRITE setCasSharpness NOTIFY casSharpnessChanged)
     Q_PROPERTY(int placeboPlaneUpscaler READ placeboPlaneUpscaler WRITE setPlaceboPlaneUpscaler NOTIFY placeboPlaneUpscalerChanged)
 	Q_PROPERTY(int placeboDownscaler READ placeboDownscaler WRITE setPlaceboDownscaler NOTIFY placeboDownscalerChanged)
 	Q_PROPERTY(int placeboPlaneDownscaler READ placeboPlaneDownscaler WRITE setPlaceboPlaneDownscaler NOTIFY placeboPlaneDownscalerChanged)
@@ -342,6 +345,15 @@ public:
 
     int upscaleTarget() const;
     void setUpscaleTarget(int target);
+
+    bool chromaReconstructionEnabled() const;
+    void setChromaReconstructionEnabled(bool enabled);
+
+    bool ssimDownscalerEnabled() const;
+    void setSsimDownscalerEnabled(bool enabled);
+
+    int casSharpness() const;
+    void setCasSharpness(int sharpness);
 
     int placeboPlaneUpscaler() const;
     void setPlaceboPlaneUpscaler(int upscaler);
@@ -709,6 +721,9 @@ signals:
     void profilesChanged();
     void placeboUpscalerChanged();
     void upscaleTargetChanged();
+    void chromaReconstructionEnabledChanged();
+    void ssimDownscalerEnabledChanged();
+    void casSharpnessChanged();
     void placeboPlaneUpscalerChanged();
     void placeboDownscalerChanged();
     void placeboPlaneDownscalerChanged();

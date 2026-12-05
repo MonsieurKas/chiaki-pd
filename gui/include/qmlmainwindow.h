@@ -33,6 +33,7 @@ extern "C" {
 #include <vulkan/vulkan_metal.h>
 #elif defined(Q_OS_WIN)
 #include <vulkan/vulkan_win32.h>
+#include "d3d11vkinterop.h"
 #endif
 
 Q_DECLARE_LOGGING_CATEGORY(chiakiGui);
@@ -157,6 +158,13 @@ public:
 
     bool isDirectFrameMapping() const { return bypass_frame_queue; }
     bool hasSeparateRenderThread() const { return owns_render_thread; }
+#ifdef Q_OS_WIN
+    bool supportsD3D11VkZeroCopy() const { return d3d11_vk_zero_copy_supported.loadAcquire() != 0; }
+    bool mapD3D11SharedFrame(const AVFrame *frame, struct pl_frame *out_frame) { return d3d11_vk_importer.mapFrame(frame, out_frame); }
+    void unmapD3D11SharedFrame(const AVFrame *frame) { d3d11_vk_importer.unmapFrame(frame); }
+#else
+    bool supportsD3D11VkZeroCopy() const { return false; }
+#endif
     QString gpuName() const;
     QString presentModeName() const;
     double displayRefreshRate() const;
@@ -339,6 +347,11 @@ private:
     qint64 direct_pending_delivery_us = 0;
     QAtomicInteger<qint64> last_queued_delivery_us{0};
     struct pl_frame direct_frame = {};
+#ifdef Q_OS_WIN
+    D3D11VkImporter d3d11_vk_importer;
+    AVFrame *direct_d3d11_avframe = nullptr;
+    QAtomicInteger<int> d3d11_vk_zero_copy_supported{0};
+#endif
     QAtomicInteger<int> direct_frame_reset = 0;
     uint64_t ts_start = 0;
     double queue_pts_origin = -1.0;
@@ -526,9 +539,16 @@ private:
     const struct pl_hook *nis_hook = nullptr;
     const struct pl_hook *fsrcnnx_hook_8 = nullptr;
     const struct pl_hook *fsrcnnx_hook_16 = nullptr;
+    const struct pl_hook *cfl_chroma_hook = nullptr;
+    const struct pl_hook *ssim_downscaler_hook = nullptr;
+    const struct pl_hook *cas_hook = nullptr;
+    int cas_hook_strength_pct = -1;
     QAtomicInteger<int> cached_placebo_upscaler{static_cast<int>(PlaceboUpscaler::EwaLanczosSharp)};
     QAtomicInteger<int> cached_upscale_target{static_cast<int>(UpscaleTarget::Auto)};
     QAtomicInteger<int> cached_video_preset{static_cast<int>(VideoPreset::HighQuality)};
+    QAtomicInteger<int> cached_chroma_reconstruction{1};
+    QAtomicInteger<int> cached_ssim_downscaler{1};
+    QAtomicInteger<int> cached_cas_sharpness{30};
     QAtomicInteger<int> cached_display_target_trc{0};
     QAtomicInteger<int> cached_display_target_prim{0};
     QAtomicInteger<int> cached_display_target_peak{0};

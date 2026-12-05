@@ -1267,6 +1267,37 @@ void Settings::SetUpscaleTarget(UpscaleTarget target)
 	settings.setValue("settings/upscale_target", upscale_target_values[target]);
 }
 
+bool Settings::GetChromaReconstructionEnabled() const
+{
+	return settings.value("settings/chroma_reconstruction", true).toBool();
+}
+
+void Settings::SetChromaReconstructionEnabled(bool enabled)
+{
+	settings.setValue("settings/chroma_reconstruction", enabled);
+}
+
+bool Settings::GetSsimDownscalerEnabled() const
+{
+	return settings.value("settings/ssim_downscaler", true).toBool();
+}
+
+void Settings::SetSsimDownscalerEnabled(bool enabled)
+{
+	settings.setValue("settings/ssim_downscaler", enabled);
+}
+
+int Settings::GetCasSharpness() const
+{
+	int v = settings.value("settings/cas_sharpness", 30).toInt();
+	return qBound(0, v, 100);
+}
+
+void Settings::SetCasSharpness(int sharpness)
+{
+	settings.setValue("settings/cas_sharpness", qBound(0, sharpness, 100));
+}
+
 static const PlaceboUpscaler placebo_plane_upscaler_default = PlaceboUpscaler::None;
 
 PlaceboUpscaler Settings::GetPlaceboPlaneUpscaler() const

@@ -962,6 +962,42 @@ void QmlSettings::setUpscaleTarget(int target)
     emit placeboChanged();
 }
 
+bool QmlSettings::chromaReconstructionEnabled() const
+{
+    return settings->GetChromaReconstructionEnabled();
+}
+
+void QmlSettings::setChromaReconstructionEnabled(bool enabled)
+{
+    settings->SetChromaReconstructionEnabled(enabled);
+    emit chromaReconstructionEnabledChanged();
+    emit placeboChanged();
+}
+
+bool QmlSettings::ssimDownscalerEnabled() const
+{
+    return settings->GetSsimDownscalerEnabled();
+}
+
+void QmlSettings::setSsimDownscalerEnabled(bool enabled)
+{
+    settings->SetSsimDownscalerEnabled(enabled);
+    emit ssimDownscalerEnabledChanged();
+    emit placeboChanged();
+}
+
+int QmlSettings::casSharpness() const
+{
+    return settings->GetCasSharpness();
+}
+
+void QmlSettings::setCasSharpness(int sharpness)
+{
+    settings->SetCasSharpness(sharpness);
+    emit casSharpnessChanged();
+    emit placeboChanged();
+}
+
 int QmlSettings::placeboPlaneUpscaler() const
 {
     return static_cast<int>(settings->GetPlaceboPlaneUpscaler());
@@ -1996,6 +2032,9 @@ void QmlSettings::refreshAllPlaceboKeys()
     emit directFrameMappingChanged();
     emit placeboUpscalerChanged();
     emit upscaleTargetChanged();
+    emit chromaReconstructionEnabledChanged();
+    emit ssimDownscalerEnabledChanged();
+    emit casSharpnessChanged();
     emit placeboPlaneUpscalerChanged();
     emit placeboDownscalerChanged();
     emit placeboPlaneDownscalerChanged();
