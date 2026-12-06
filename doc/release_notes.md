@@ -48,6 +48,21 @@ For flatpak, you can run with `--env=SDL_AUDIODRIVER=pulse` to use pulse instead
 
 ## Updates
 
+### v1.1.0
+
+- **RTX VSR Zero-Copy Interop:** D3D11 to Vulkan shared NT texture handle interop (`d3d11vkinterop`) eliminating CPU readback overhead, with HDR10 and full-range color metadata support
+- **Enhanced Shader & Upscaling Pipeline:** CfL Chroma Reconstruction (`CfL_Prediction.glsl`), `SSimDownscaler.glsl`, AMD FidelityFX CAS sharpening (`CAS.glsl`), dedicated upscale target texture / present renderer, quick Hub upscaler dropdown, and modal `ComboBox` popup improvements
+- **One-Click Auto-Optimize:** Display/GPU-aware stream and upscaling optimization (`applyAutoOptimize`) in the PlayStation Hub and Settings
+- **Unified Add Console & PSN Onboarding:** New `AddConsoleDialog` flow with LAN discovery rescan, PSN console discovery, auto-registration, updated PSN login/token dialogs, and clean host removal
+- **Input, Audio & Telemetry:** Batched controller state flushing, feedback timing refinements, audio output drift trimming, upgraded performance logger / live stats overlay, and swapchain/content-item resize handling
+- **Packaging & Automation:** Completed Chiaki-pd rebranding, bumped version to `1.1.0`, renamed branches to `production`/`dev`, and upgraded release scripts + GitHub Actions Windows x64 release automation
+
+### v1.0.0
+
+- Initial **Chiaki-pd** Windows x64 release featuring the **Obsidian / DualSense Spatial UI** revamp, tuned **NIS**, **RTX VSR**, **FSR**, and **FSRCNNX** upscaling, **Vulkan MAILBOX** low-latency VSync, **Windows MMCSS** real-time thread scheduling, **500 Hz** controller polling, and congestion sequence-wraparound fix
+
+*(Versions `v1.10.1` and earlier below are inherited upstream `chiaki-ng` base release notes.)*
+
 ### v1.10.1
 
 This release provides the following improvements:
