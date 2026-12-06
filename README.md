@@ -4,14 +4,14 @@
 
 <br/>
 
-[![Latest Release](https://img.shields.io/badge/Release-v1.0.0-38BDF8?style=for-the-badge&logo=github)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Release-v1.1.0-38BDF8?style=for-the-badge&logo=github)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0070F3?style=for-the-badge&logo=windows)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)
 [![Renderer](https://img.shields.io/badge/Renderer-Vulkan%20%7C%20OpenGL-6366F1?style=for-the-badge)](https://github.com/MonsieurKas/chiaki-pd)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-10B981?style=for-the-badge)](LICENSES/)
 
 **Chiaki-pd is a Windows x64 PlayStation Remote Play client featuring an Obsidian / DualSense Spatial UI, GPU super-resolution upscaling, and a low-latency streaming engine.**
 
-[Download & Quick Start](#download--quick-start-windows-x64) · [What's New](#whats-new-in-chiaki-pd) · [GPU Upscaling](#gpu-super-resolution-upscaling) · [Shortcuts](#playstation-hub-shortcuts) · [Branches](#branches)
+[Download & Quick Start](#download--quick-start-windows-x64) · [What's New](#whats-new-in-chiaki-pd) · [GPU Upscaling](#gpu-super-resolution-upscaling) · [Shortcuts](#playstation-hub-shortcuts) · [Branches](#branches) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -25,9 +25,9 @@
 
 ## Download & Quick Start (Windows x64)
 
-**[Download Latest Release (v1.0.0)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)**
+**[Download Latest Release (v1.1.0)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)**
 
-1. Go to **[Releases](https://github.com/MonsieurKas/chiaki-pd/releases/latest)** and download `Chiaki-pd-v1.0.0-win64-portable.zip` (or `Chiaki-pd-v1.0.0-Setup-x64.exe` if attached).
+1. Go to **[Releases](https://github.com/MonsieurKas/chiaki-pd/releases/latest)** and download `Chiaki-pd-v1.1.0-win64-portable.zip` (or `Chiaki-pd-v1.1.0-Setup-x64.exe` if attached).
 2. If using the portable `.zip`, extract the entire folder anywhere on your PC (**keep `Chiaki-pd.exe` together with `qml/` and the bundled `.dll` files**).
 3. Launch **`Chiaki-pd.exe`**, pair your PS5 or PS4 once (via local network discovery or PSN Remote Play), and start streaming.
 
@@ -38,13 +38,14 @@
 - **Obsidian / DualSense Spatial UI:**
   - Ground-up dark-glass Bento **PlayStation Hub** with a `78px` left dock rail and centered 2K/4K-balanced showcase layout.
   - Dynamic console-state ambient lighting (**Cobalt** active, **Amber** standby, **Sky** PSN Remote Play).
-  - PS5 Control Center-style in-stream overlay, live pipeline telemetry, and 1-click upscaler/resolution pills right on the Hub.
+  - PS5 Control Center-style in-stream overlay, live pipeline telemetry, **Unified Add Console & PSN Onboarding** wizard, **One-Click Auto-Optimize**, and quick upscaler/resolution pills right on the Hub.
 - **GPU Super-Resolution Upscaling:**
-  - Tuned **NVIDIA Image Scaling (NIS)**, **NVIDIA RTX Video Super Resolution (VSR)**, **AMD FSR 1.0**, and **FSRCNNX** targeting `1080p → 2K QHD / 4K UHD`.
+  - Tuned **NVIDIA Image Scaling (NIS)**, **NVIDIA RTX Video Super Resolution (VSR)** with **D3D11 → Vulkan zero-copy interop**, **AMD FSR 1.0**, and **FSRCNNX** targeting `1080p → 2K QHD / 4K UHD`.
+  - **CfL Chroma Reconstruction**, **SSimDownscaler**, and **AMD FidelityFX CAS** sharpening in the `libplacebo` shader pipeline.
 - **Windows Low-Latency & Anti-Stutter Engine:**
   - **Vulkan `VK_PRESENT_MODE_MAILBOX_KHR`** tear-free low-latency swapchain presentation.
   - **Windows MMCSS (`avrt.dll`)** real-time `"Pro Audio"` / `"Games"` thread scheduling combined with a `1 ms` system timer (`timeBeginPeriod(1)`).
-  - **`500 Hz` precise controller polling** (`Qt::PreciseTimer`) & faster WASAPI USB DualSense haptics initialization.
+  - **`500 Hz` precise controller polling** (`Qt::PreciseTimer`), batched controller state flushing, **audio output drift trimming**, and faster WASAPI USB DualSense haptics initialization.
   - **`4 MB` Takion UDP receive socket buffer**, **`256`-slot** video reorder queue, zero per-packet `realloc`, hidden QML scene-graph wakeup elimination during gameplay, and `uint16_t` sequence-wraparound fix in congestion control.
 
 ---
@@ -80,8 +81,8 @@ Switch upscalers and target resolutions (`Auto`, `1080p`, `2K QHD`, `4K UHD`) di
 
 ## Branches
 
-- **`main`** — Stable, release-ready snapshots (e.g. `v1.0.0`).
-- **`development`** — Active development branch for upcoming features and fixes.
+- **`production`** — Stable, release-ready snapshots (e.g. `v1.1.0`).
+- **`dev`** — Active development branch for upcoming features and fixes.
 
 ---
 

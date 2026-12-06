@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to **Chiaki-pd** are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v1.1.0] - 2026-12-06
+
+### Added
+- **RTX Video Super Resolution (VSR) Zero-Copy Interop:** Added D3D11 to Vulkan shared NT texture handle interop (`d3d11vkinterop`), eliminating CPU readback overhead with HDR10 and full-range color metadata support.
+- **Enhanced Libplacebo Shader & Upscaling Pipeline:** Added CfL Chroma Reconstruction (`CfL_Prediction.glsl`), `SSimDownscaler.glsl`, and AMD FidelityFX **CAS** sharpening (`CAS.glsl`); added dedicated upscale target texture / present renderer, quick upscaler dropdown in the PlayStation Hub, and improved modal `ComboBox` popup behavior.
+- **One-Click Auto-Optimize:** Added automatic display/GPU-aware stream and upscaling optimization (`applyAutoOptimize`) accessible from the PlayStation Hub and Settings.
+- **Unified Add Console & PSN Onboarding:** Redesigned console setup with `AddConsoleDialog`, updated `PSNLoginDialog` / `PSNTokenDialog`, LAN discovery rescan, PSN console discovery, auto-registration, and clean host removal.
+- **Release & Branch Automation:** Upgraded `scripts/publish-release.ps1` for parameterized releases and added an automated Windows x64 GitHub Actions release workflow on `v*.*.*` tags.
+
+### Changed
+- **Input, Audio & Telemetry Improvements:** Batched controller state flushing and feedback timing refinements for smoother low-latency input; added audio output drift trimming in `StreamSession`; upgraded performance logger, live stats overlay, and swapchain/content-item resize handling.
+- **Chiaki-pd Rebranding & Packaging:** Completed Chiaki-pd rebranding across desktop/AppStream metadata (`io.github.monsieurkas.Chiaki-pd`), icons/logos, Inno Setup script, and CMake version metadata (`1.1.0`).
+- **Branch Structure:** Renamed branches to `production` (default) and `dev`.
+
+## [v1.0.0] - 2026-11-28
+
+### Added
+- Initial **Chiaki-pd** Windows x64 release:
+  - Complete **Obsidian / DualSense Spatial UI** revamp with `78px` left dock rail and Bento PlayStation Hub.
+  - Tuned **NVIDIA Image Scaling (NIS)**, **NVIDIA RTX Video Super Resolution (VSR)**, **AMD FSR 1.0**, and **FSRCNNX** GPU super-resolution upscaling.
+  - **Vulkan `VK_PRESENT_MODE_MAILBOX_KHR`** low-latency swapchain, **Windows MMCSS** real-time thread scheduling, **500 Hz** controller polling, and congestion sequence-wraparound fix.
