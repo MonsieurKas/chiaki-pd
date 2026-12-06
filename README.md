@@ -19,7 +19,9 @@
 
 ## Overview
 
-**Chiaki-pd** is a Windows x64 PlayStation Remote Play client focused on a polished desktop experience, fast streaming, and modern upscaling options.
+**Chiaki-pd** is an independent fork of **[chiaki-ng](https://github.com/chiaki-ng/chiaki-ng)** (originally forked from [Chiaki](https://git.sr.ht/~thestr4ng3r/chiaki)). We deeply admire and appreciate the incredible work the `chiaki-ng` team and contributors have built — Chiaki-pd wouldn't exist without their foundation.
+
+Building on top of that work, **Chiaki-pd** takes its own direction by rethinking the UI/UX design from the ground up and focusing heavily on the **Windows x64** build — delivering a polished desktop experience, Windows-specific low-latency tuning, and modern GPU upscaling options.
 
 ---
 
