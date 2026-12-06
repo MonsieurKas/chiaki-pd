@@ -36,6 +36,7 @@ class SessionLog
 };
 
 QString GetLogBaseDir();
+void CleanupLogDirectory(bool reserve_for_new_session = false);
 QString CreateLogFilename();
 
 #endif //CHIAKI_SESSIONLOG_H

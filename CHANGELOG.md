@@ -4,6 +4,18 @@ All notable changes to **Chiaki-pd** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.1.1] - 2026-12-06
+
+### Added
+- **Automatic Log Directory Cleanup:** Added startup and session-start pruning (`CleanupLogDirectory`) keeping at most 5 recent session logs, removing logs older than 14 days, capping the log directory at 25 MB, and capping individual session logs at 10 MB.
+
+### Changed
+- **Unified Auto-Optimize Modal:** Extracted `AutoOptimizeDialog.qml` into a shared `FocusScope` overlay used by both the PlayStation Hub and Settings (`Video & Upscaling`), removing Qt Material's light overlay backdrop.
+- **Settings UI Alignment:** Rebuilt the `Controllers` tab with `SettingsCard`/`SettingsRow` (including a 2×2 `Dpad Regular/Touch Combo` grid), converted the `Keyboard` mapping grid to 2 centered columns with `C.Button`s to eliminate right-edge clipping, and fixed vertical label centering in `C.Button`, `Clear PSN Token`, and `Register New`.
+
+### Fixed
+- **White Flash on Auto-Optimize:** Guarded redundant `vSyncEnabledChanged`/`vulkanDeferredSwapChanged` emissions in `QmlSettings`, skipped redundant Vulkan swapchain recreation in `QmlMainWindow::updateVSync()`, and set a dark `#05070C` Win32 `HWND` erase/class brush to prevent white DWM flashes.
+
 ## [v1.1.0] - 2026-12-06
 
 ### Added

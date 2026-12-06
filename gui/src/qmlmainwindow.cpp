@@ -6418,6 +6418,9 @@ void QmlMainWindow::updateVSync() {
 
   if (render_backend != RenderBackend::Vulkan)
     return;
+  if (placebo_swapchain && settings &&
+      present_vsync_enabled == settings->GetVSyncEnabled())
+    return;
   armQuickNeedSync("updateVSync");
   quick_need_render.storeRelaxed(1);
   swapchain_recreate_pending.storeRelaxed(1);
@@ -8903,4 +8906,37 @@ bool QmlMainWindow::event(QEvent *event) {
 
 QObject *QmlMainWindow::focusObject() const {
   return quick_window->focusObject();
+}
+
+bool QmlMainWindow::nativeEvent(const QByteArray &eventType, void *message,
+                                qintptr *result) {
+#ifdef Q_OS_WIN
+  if (eventType == "windows_generic_MSG" ||
+      eventType == "windows_dispatcher_MSG") {
+    auto *msg = static_cast<MSG *>(message);
+    if (msg && msg->hwnd) {
+      static HBRUSH dark_brush = CreateSolidBrush(RGB(5, 7, 12));
+      if (msg->message == WM_ERASEBKGND) {
+        HDC hdc = reinterpret_cast<HDC>(msg->wParam);
+        if (hdc) {
+          RECT rc{};
+          GetClientRect(msg->hwnd, &rc);
+          FillRect(hdc, &rc, dark_brush);
+        }
+        if (result)
+          *result = 1;
+        return true;
+      }
+      if (msg->message == WM_CREATE || msg->message == WM_SHOWWINDOW) {
+        SetClassLongPtrW(msg->hwnd, GCLP_HBRBACKGROUND,
+                         reinterpret_cast<LONG_PTR>(dark_brush));
+      }
+    }
+  }
+#else
+  Q_UNUSED(eventType);
+  Q_UNUSED(message);
+  Q_UNUSED(result);
+#endif
+  return QWindow::nativeEvent(eventType, message, result);
 }
