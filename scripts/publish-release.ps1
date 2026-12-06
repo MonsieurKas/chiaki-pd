@@ -117,10 +117,10 @@ if (-not $SkipCommit) {
 }
 
 # Create or verify annotated tag on HEAD
-$headSha = ([string](git rev-parse HEAD)).Trim()
-$existingTag = ([string](git tag -l $tag)).Trim()
+$headSha = ((git rev-parse HEAD) | Out-String).Trim()
+$existingTag = ((git tag -l $tag) | Out-String).Trim()
 if ($existingTag) {
-    $tagCommit = (git rev-list -n 1 $tag).Trim()
+    $tagCommit = ((git rev-list -n 1 $tag) | Out-String).Trim()
     if ($ForceTag) {
         git tag -f -a $tag -m "Chiaki-pd $tag"
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
