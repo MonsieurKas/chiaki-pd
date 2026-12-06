@@ -117,8 +117,8 @@ if (-not $SkipCommit) {
 }
 
 # Create or verify annotated tag on HEAD
-$headSha = (git rev-parse HEAD).Trim()
-$existingTag = (git tag -l $tag).Trim()
+$headSha = ([string](git rev-parse HEAD)).Trim()
+$existingTag = ([string](git tag -l $tag)).Trim()
 if ($existingTag) {
     $tagCommit = (git rev-list -n 1 $tag).Trim()
     if ($ForceTag) {
