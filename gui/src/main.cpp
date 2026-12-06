@@ -15,6 +15,7 @@ int main(int argc, char *argv[]) { return real_main(argc, argv); }
 
 #include <streamsession.h>
 #include <settings.h>
+#include <sessionlog.h>
 #include <host.h>
 #include <controllermanager.h>
 #include <discoverymanager.h>
@@ -373,6 +374,7 @@ int real_main(int argc, char *argv[])
 
 int RunMain(QGuiApplication &app, Settings *settings, bool exit_app_on_stream_exit)
 {
+	CleanupLogDirectory(false);
 	QmlMainWindow main_window(settings, exit_app_on_stream_exit);
 	main_window.show();
 	return app.exec();
@@ -380,6 +382,7 @@ int RunMain(QGuiApplication &app, Settings *settings, bool exit_app_on_stream_ex
 
 int RunStream(QGuiApplication &app, const StreamSessionConnectInfo &connect_info)
 {
+	CleanupLogDirectory(false);
 	QmlMainWindow main_window(connect_info);
 	main_window.show();
 	return app.exec();

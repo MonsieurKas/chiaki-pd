@@ -171,6 +171,12 @@ Item {
         infoDialog.open();
     }
 
+    function showAutoOptimizeDialog(result, restoreTarget) {
+        autoOptimizeDialog.optimizeResult = result || ({});
+        autoOptimizeDialog.restoreFocusItem = restoreTarget !== undefined ? restoreTarget : Window.window.activeFocusItem;
+        autoOptimizeDialog.open();
+    }
+
     function showRendererFallbackDialog(reason) {
         showInfoDialog(qsTr("Renderer Fallback"),
                        qsTr("Vulkan renderer is unavailable and Chiaki-pd switched to OpenGL.\n\nReason: %1").arg(reason));
@@ -595,6 +601,10 @@ Item {
 
     ConfirmDialog {
         id: confirmDialog
+    }
+
+    AutoOptimizeDialog {
+        id: autoOptimizeDialog
     }
 
     RemindDialog {

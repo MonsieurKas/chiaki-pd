@@ -240,6 +240,8 @@ bool QmlSettings::vSyncEnabled() const
 
 void QmlSettings::setVSyncEnabled(bool enabled)
 {
+    if (settings->GetVSyncEnabled() == enabled)
+        return;
     settings->SetVSyncEnabled(enabled);
     emit vSyncEnabledChanged();
 }
@@ -606,6 +608,8 @@ bool QmlSettings::vulkanDeferredSwap() const
 
 void QmlSettings::setVulkanDeferredSwap(bool enabled)
 {
+    if (settings->GetVulkanDeferredSwap() == enabled)
+        return;
     settings->SetVulkanDeferredSwap(enabled);
     emit vulkanDeferredSwapChanged();
 }

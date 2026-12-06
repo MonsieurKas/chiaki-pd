@@ -567,7 +567,7 @@ DialogView {
                                 C.SettingsRow {
                                     showDivider: false
                                     title: qsTr("Log Directory")
-                                    description: Chiaki.settings.logDirectory
+                                    description: Chiaki.settings.logDirectory + "\n" + qsTr("Auto-cleaned on launch & stream start (up to 5 recent logs, max 25 MB total)")
 
                                     C.Button {
                                         id: openButton
@@ -657,8 +657,8 @@ DialogView {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             const res = Chiaki.applyAutoOptimize(-1);
-                                            if (res && res.summaryText && typeof root.showInfoDialog === "function")
-                                                root.showInfoDialog(qsTr("Auto-Optimize Applied"), res.summaryText);
+                                            if (res && typeof root.showAutoOptimizeDialog === "function")
+                                                root.showAutoOptimizeDialog(res);
                                         }
                                     }
                                 }
@@ -1947,10 +1947,8 @@ DialogView {
                             id: registerNewButton
                             Layout.alignment: Qt.AlignHCenter
                             Layout.topMargin: 10
-                            topPadding: 26
                             leftPadding: 30
                             rightPadding: 30
-                            bottomPadding: 26
                             firstInFocusChain: true
                             text: qsTr("Register New")
                             onClicked: root.showAddConsoleDialog()
@@ -2277,13 +2275,13 @@ DialogView {
                         rightMargin: 24
                     }
                     clip: true
-                    contentWidth: Math.max(width, keysGrid.width)
-                    contentHeight: keysGrid.height + 36
+                    contentWidth: width
+                    contentHeight: keysContainer.implicitHeight + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
                     function ensureItemVisible(item) {
                         if (!item)
                             return;
-                        const top = item.mapToItem(keysGrid, 0, 0).y;
+                        const top = item.mapToItem(keysContainer, 0, 0).y;
                         const bottom = top + item.height;
                         if (top < contentY)
                             contentY = top;
@@ -2293,314 +2291,164 @@ DialogView {
                     ScrollBar.vertical: SettingsScrollBar {
                         visible: keysFlick.contentHeight > keysFlick.height
                     }
-                    GridLayout {
-                        id: keysGrid
-                        anchors {
-                            top: parent.top
-                            horizontalCenter: parent.horizontalCenter
-                        }
-                        columns: 3
-                        rowSpacing: 3
-                        columnSpacing: 10
 
-                        Button {
-                            id: resetAllKeys
-                            text: "Reset All Keys"
-                            Layout.alignment: Qt.AlignRight
-                            property bool firstInFocusChain: true
-                            property bool lastInFocusChain: false
-                            onClicked: Chiaki.settings.clearKeyMapping()
-                            Material.roundedScale: Material.SmallScale
-                            Material.background: visualFocus ? Material.accent : undefined
-                            onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                    ColumnLayout {
+                        id: keysContainer
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(840, keysFlick.width - 16)
+                        spacing: 18
 
-                            Component.onDestruction: {
-                                if (visualFocus) {
-                                    let item = nextItemInFocusChain();
-                                    if (item)
-                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                }
-                            }
-                            Keys.onPressed: (event) => {
-                                switch (event.key) {
-                                case Qt.Key_Down:
-                                    if (!lastInFocusChain) {
-                                        let item = nextItemInFocusChain();
-                                        if (item) {
-                                            item.forceActiveFocus(Qt.TabFocusReason);
-                                            keysFlick.ensureItemVisible(item);
-                                        }
-                                        for(var i = 0; i < 3; i++)
-                                        {
-                                            let item2 = item.nextItemInFocusChain();
-                                            if (item)
-                                            {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                                item = item2;
-                                            }
-                                        }
-                                        event.accepted = true;
-                                    }
-                                    break;
-                                case Qt.Key_Right:
-                                    if (!lastInFocusChain) {
-                                        let item = nextItemInFocusChain();
-                                        if (item) {
-                                            item.forceActiveFocus(Qt.TabFocusReason);
-                                            keysFlick.ensureItemVisible(item);
-                                        }
-                                        event.accepted = true;
-                                    }
-                                    break;
-                                case Qt.Key_Return:
-                                    if (visualFocus) {
-                                        clicked();
-                                    }
-                                    event.accepted = true;
-                                    break;
-                                }
-                            }
-                        }
-
-                        CheckBox {
-                            text: qsTr("Keyboard as controller")
-                            checked: {
-                                Chiaki.settings.keyboardEnabled
-                            }
-                            onToggled: Chiaki.settings.keyboardEnabled = checked
-                            Layout.alignment: Qt.AlignRight
-                            property bool firstInFocusChain: false
-                            property bool lastInFocusChain: false
-                            Material.roundedScale: Material.SmallScale
-                            Material.background: visualFocus ? Material.accent : undefined
-                            onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
-
-                            Component.onDestruction: {
-                                if (visualFocus) {
-                                    let item = nextItemInFocusChain();
-                                    if (item)
-                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                }
-                            }
-                            Keys.onPressed: (event) => {
-                                switch (event.key) {
-                                    case Qt.Key_Left:
-                                        if (!firstInFocusChain) {
-                                            let item = nextItemInFocusChain(false);
-                                            if (item) {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                            }
-                                            event.accepted = true;
-                                        }
-                                        break;
-                                    case Qt.Key_Right:
-                                        if  (!lastInFocusChain) {
-                                            let item = nextItemInFocusChain();
-                                            if (item) {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                            }
-                                            event.accepted = true;
-                                        }
-                                        break;
-                                    case Qt.Key_Down:
-                                        if (!lastInFocusChain) {
-                                            let item = nextItemInFocusChain();
-                                            if (item) {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                            }
-                                            for(var i = 0; i < 3; i++)
-                                            {
-                                                let item2 = item.nextItemInFocusChain();
-                                                if (item)
-                                                {
-                                                    item.forceActiveFocus(Qt.TabFocusReason);
-                                                    keysFlick.ensureItemVisible(item);
-                                                    item = item2;
-                                                }
-                                            }
-                                            event.accepted = true;
-                                        }
-                                        break;
-                                    case Qt.Key_Return:
-                                        if (visualFocus) {
-                                            toggle();
-                                            toggled();
-                                        }
-                                        event.accepted = true;
-                                        break;
-                                }
-                            }
-                        }
-                        CheckBox {
-                            text: qsTr("Enable Mouse Touchpad")
-                            checked: {
-                                Chiaki.settings.mouseTouchEnabled
-                            }
-                            onToggled: Chiaki.settings.mouseTouchEnabled = checked
-                            Layout.alignment: Qt.AlignRight
-                            property bool firstInFocusChain: false
-                            property bool lastInFocusChain: false
-                            Material.roundedScale: Material.SmallScale
-                            Material.background: visualFocus ? Material.accent : undefined
-                            onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
-
-                            Component.onDestruction: {
-                                if (visualFocus) {
-                                    let item = nextItemInFocusChain();
-                                    if (item)
-                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                }
-                            }
-                            Keys.onPressed: (event) => {
-                                switch (event.key) {
-                                    case Qt.Key_Left:
-                                        if (!firstInFocusChain) {
-                                            let item = nextItemInFocusChain(false);
-                                            if (item) {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                            }
-                                            event.accepted = true;
-                                        }
-                                        break;
-                                    case Qt.Key_Down:
-                                        if (!lastInFocusChain) {
-                                            let item = nextItemInFocusChain();
-                                            if (item) {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                            }
-                                            for(var i = 0; i < 3; i++)
-                                            {
-                                                let item2 = item.nextItemInFocusChain();
-                                                if (item)
-                                                {
-                                                    item.forceActiveFocus(Qt.TabFocusReason);
-                                                    keysFlick.ensureItemVisible(item);
-                                                    item = item2;
-                                                }
-                                            }
-                                            event.accepted = true;
-                                        }
-                                        break;
-                                    case Qt.Key_Return:
-                                        if (visualFocus) {
-                                            toggle();
-                                            toggled();
-                                        }
-                                        event.accepted = true;
-                                        break;
-                                }
-                            }
-                        }
-                        Repeater {
-                            id: chiakiKeys
-                            model: Chiaki.settings.controllerMapping
+                        C.SettingsCard {
+                            Layout.fillWidth: true
 
                             RowLayout {
-                                spacing: 20
+                                Layout.fillWidth: true
+                                spacing: 18
 
-                                Label {
-                                    Layout.preferredWidth: 200
-                                    horizontalAlignment: Text.AlignRight
-                                    text: modelData.buttonName
+                                C.Button {
+                                    id: resetAllKeys
+                                    text: qsTr("Reset All Keys")
+                                    firstInFocusChain: true
+                                    lastInFocusChain: false
+                                    onClicked: Chiaki.settings.clearKeyMapping()
+                                    onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                                    KeyNavigation.right: keyboardAsControllerCheck
+                                    KeyNavigation.down: chiakiKeys.count > 0 ? chiakiKeys.itemAt(0).children[1] : null
                                 }
 
-                                Button {
-                                    property bool firstInFocusChain: false
-                                    property bool lastInFocusChain: index == (chiakiKeys.count - 1)
-                                    Layout.preferredWidth: 170
-                                    Layout.preferredHeight: 52
-                                    text: modelData.keyName
-                                    Material.roundedScale: Material.SmallScale
-                                    Material.background: visualFocus ? Material.accent : undefined
-                                    onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
-                                    Component.onDestruction: {
-                                        if (visualFocus) {
-                                            let item = nextItemInFocusChain();
-                                            if (item)
-                                                item.forceActiveFocus(Qt.TabFocusReason);
+                                Item { Layout.fillWidth: true }
+
+                                RowLayout {
+                                    spacing: 10
+                                    Label {
+                                        text: qsTr("Keyboard as controller")
+                                        color: "#E2E8F0"
+                                        font.pixelSize: 13
+                                    }
+                                    C.CheckBox {
+                                        id: keyboardAsControllerCheck
+                                        checked: Chiaki.settings.keyboardEnabled
+                                        onToggled: Chiaki.settings.keyboardEnabled = checked
+                                        onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                                        KeyNavigation.left: resetAllKeys
+                                        KeyNavigation.right: mouseTouchpadCheck
+                                        KeyNavigation.down: chiakiKeys.count > 1 ? chiakiKeys.itemAt(1).children[1] : (chiakiKeys.count > 0 ? chiakiKeys.itemAt(0).children[1] : null)
+                                    }
+                                }
+
+                                RowLayout {
+                                    spacing: 10
+                                    Label {
+                                        text: qsTr("Enable Mouse Touchpad")
+                                        color: "#E2E8F0"
+                                        font.pixelSize: 13
+                                    }
+                                    C.CheckBox {
+                                        id: mouseTouchpadCheck
+                                        checked: Chiaki.settings.mouseTouchEnabled
+                                        onToggled: Chiaki.settings.mouseTouchEnabled = checked
+                                        onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                                        KeyNavigation.left: keyboardAsControllerCheck
+                                        KeyNavigation.down: chiakiKeys.count > 1 ? chiakiKeys.itemAt(1).children[1] : (chiakiKeys.count > 0 ? chiakiKeys.itemAt(0).children[1] : null)
+                                    }
+                                }
+                            }
+                        }
+
+                        C.SettingsCard {
+                            Layout.fillWidth: true
+                            title: qsTr("Button Bindings")
+
+                            GridLayout {
+                                id: keysGrid
+                                Layout.alignment: Qt.AlignHCenter
+                                columns: 2
+                                rowSpacing: 10
+                                columnSpacing: 28
+
+                                Repeater {
+                                    id: chiakiKeys
+                                    model: Chiaki.settings.controllerMapping
+
+                                    RowLayout {
+                                        spacing: 12
+
+                                        Label {
+                                            Layout.preferredWidth: 145
+                                            horizontalAlignment: Text.AlignRight
+                                            color: "#CBD5E1"
+                                            font.pixelSize: 13
+                                            text: modelData.buttonName
                                         }
-                                    }
-                                    onClicked: {
-                                        keyDialog.show({
-                                            value: modelData.buttonValue,
-                                            mappingIndex: index,
-                                            callback: (name) => text = name,
-                                        });
-                                    }
-                                    Keys.onPressed: (event) => {
-                                        switch (event.key) {
-                                            case Qt.Key_Left:
-                                                if (!firstInFocusChain && ((index % 3) != 0)) {
-                                                    let item = nextItemInFocusChain(false);
-                                                    if (item) {
-                                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                                        keysFlick.ensureItemVisible(item);
-                                                    }
-                                                    event.accepted = true;
-                                                }
-                                                break;
-                                            case Qt.Key_Right:
-                                                if  (!lastInFocusChain && (index % 3) != 2) {
-                                                    let item = nextItemInFocusChain();
-                                                    if (item) {
-                                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                                        keysFlick.ensureItemVisible(item);
-                                                    }
-                                                    event.accepted = true;
-                                                }
-                                                break;
-                                            case Qt.Key_Up:
-                                                if (!firstInFocusChain)
-                                                {
-                                                    let item = nextItemInFocusChain(false);
-                                                    if (item) {
-                                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                                        keysFlick.ensureItemVisible(item);
-                                                    }
-                                                    for(var i = 0; i < 3; i++)
-                                                    {
-                                                        let item2 = item.nextItemInFocusChain(false);
-                                                        if (item)
-                                                        {
-                                                            item.forceActiveFocus(Qt.TabFocusReason);
-                                                            keysFlick.ensureItemVisible(item);
-                                                            item = item2;
+
+                                        C.Button {
+                                            firstInFocusChain: false
+                                            lastInFocusChain: index == (chiakiKeys.count - 1)
+                                            Layout.preferredWidth: 165
+                                            Layout.preferredHeight: 42
+                                            text: modelData.keyName
+                                            onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                                            onClicked: {
+                                                keyDialog.show({
+                                                    value: modelData.buttonValue,
+                                                    mappingIndex: index,
+                                                    callback: (name) => text = name,
+                                                });
+                                            }
+                                            Keys.onPressed: (event) => {
+                                                switch (event.key) {
+                                                case Qt.Key_Left:
+                                                    if ((index % 2) !== 0) {
+                                                        const prev = chiakiKeys.itemAt(index - 1);
+                                                        if (prev && prev.children[1]) {
+                                                            prev.children[1].forceActiveFocus(Qt.TabFocusReason);
+                                                            keysFlick.ensureItemVisible(prev.children[1]);
                                                         }
+                                                        event.accepted = true;
                                                     }
-                                                    event.accepted = true;
-                                                }
-                                                break;
-                                            case Qt.Key_Down:
-                                                if (!lastInFocusChain && index < (chiakiKeys.count - 3)) {
-                                                    let item = nextItemInFocusChain();
-                                                    if (item) {
-                                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                                        keysFlick.ensureItemVisible(item);
-                                                    }
-                                                    for(var i = 0; i < 3; i++)
-                                                    {
-                                                        let item2 = item.nextItemInFocusChain();
-                                                        if (item)
-                                                        {
-                                                            item.forceActiveFocus(Qt.TabFocusReason);
-                                                            keysFlick.ensureItemVisible(item);
-                                                            item = item2;
+                                                    break;
+                                                case Qt.Key_Right:
+                                                    if (!lastInFocusChain && (index % 2) === 0 && index + 1 < chiakiKeys.count) {
+                                                        const nxt = chiakiKeys.itemAt(index + 1);
+                                                        if (nxt && nxt.children[1]) {
+                                                            nxt.children[1].forceActiveFocus(Qt.TabFocusReason);
+                                                            keysFlick.ensureItemVisible(nxt.children[1]);
                                                         }
+                                                        event.accepted = true;
+                                                    }
+                                                    break;
+                                                case Qt.Key_Up:
+                                                    if (index >= 2) {
+                                                        const above = chiakiKeys.itemAt(index - 2);
+                                                        if (above && above.children[1]) {
+                                                            above.children[1].forceActiveFocus(Qt.TabFocusReason);
+                                                            keysFlick.ensureItemVisible(above.children[1]);
+                                                        }
+                                                    } else {
+                                                        const topTarget = (index === 0) ? resetAllKeys : keyboardAsControllerCheck;
+                                                        topTarget.forceActiveFocus(Qt.TabFocusReason);
+                                                        keysFlick.ensureItemVisible(topTarget);
                                                     }
                                                     event.accepted = true;
+                                                    break;
+                                                case Qt.Key_Down:
+                                                    if (index + 2 < chiakiKeys.count) {
+                                                        const below = chiakiKeys.itemAt(index + 2);
+                                                        if (below && below.children[1]) {
+                                                            below.children[1].forceActiveFocus(Qt.TabFocusReason);
+                                                            keysFlick.ensureItemVisible(below.children[1]);
+                                                        }
+                                                        event.accepted = true;
+                                                    }
+                                                    break;
+                                                case Qt.Key_Return:
+                                                    if (visualFocus) {
+                                                        clicked();
+                                                        event.accepted = true;
+                                                    }
+                                                    break;
                                                 }
-                                                break;
-                                            case Qt.Key_Return:
-                                                if (visualFocus) {
-                                                    clicked();
-                                                }
-                                                break;
+                                            }
                                         }
                                     }
                                 }
@@ -2650,308 +2498,244 @@ DialogView {
                         rightMargin: 24
                     }
                     clip: true
-                    contentWidth: Math.max(width, controllersLayout.width)
-                    contentHeight: controllersLayout.height + 36
+                    contentWidth: width
+                    contentHeight: controllersLayout.implicitHeight + 36
                     flickableDirection: Flickable.AutoFlickIfNeeded
                     ScrollBar.vertical: SettingsScrollBar {
                         id: controllersScrollbar
                         visible: controllersFlick.contentHeight > controllersFlick.height
                     }
+
                     ColumnLayout {
                         id: controllersLayout
-                        anchors {
-                            top: parent.top
-                            horizontalCenter: parent.horizontalCenter
-                        }
-                        spacing: 10
-                        C.Button {
-                            Layout.alignment: Qt.AlignHCenter
-                            id: controllerMappingChange
-                            firstInFocusChain: true
-                            text: "Change Controller Mapping"
-                            onClicked: controllerMappingDialog.show({
-                                reset: false
-                            });
-                        }
-                        C.Button {
-                            Layout.alignment: Qt.AlignHCenter
-                            id: controllerMappingReset
-                            text: "Reset Controller Mapping"
-                            onClicked: controllerMappingDialog.show({
-                                reset: true
-                            });
-                        }
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: Math.min(880, controllersFlick.width - 16)
+                        spacing: 18
 
-                        RowLayout {
-                            spacing: 10
-                            Layout.alignment: Qt.AlignHCenter
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("Background Controller Events:")
-                            }
-                            C.CheckBox {
-                                id: backgroundController
-                                text: qsTr("Process controller input when application is in background")
-                                checked: {
-                                    Chiaki.settings.allowJoystickBackgroundEvents
-                                }
-                                onToggled: Chiaki.settings.allowJoystickBackgroundEvents = checked
-                            }
+                        C.SettingsCard {
+                            Layout.fillWidth: true
+                            title: qsTr("Controller Mapping")
 
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("(Checked)")
-                            }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            Layout.alignment: Qt.AlignHCenter
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("Dpad Touchpad Emulation")
-                            }
-                            C.CheckBox {
-                                id: dpadTouch
-                                checked: Chiaki.settings.dpadTouchEnabled
-                                onToggled: Chiaki.settings.dpadTouchEnabled = !Chiaki.settings.dpadTouchEnabled
-                                KeyNavigation.priority: KeyNavigation.BeforeItem
-                                KeyNavigation.up: backgroundController
-                                KeyNavigation.left: dpadTouch
-                                KeyNavigation.right: dpadTouch
-                                KeyNavigation.down: {
-                                    if(touchIncrement.visible)
-                                        touchIncrement
-                                    else
-                                        posButtons
-                                }
-                            }
+                            C.SettingsRow {
+                                title: qsTr("Button Mapping")
+                                description: qsTr("Customize or reset gamepad button bindings")
 
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("(Checked)")
-                            }
-                        }
+                                RowLayout {
+                                    spacing: 10
 
-                        RowLayout {
-                            id: touchIncrementLayout
-                            spacing: 10
-                            Layout.alignment: Qt.AlignHCenter
-                            visible: Chiaki.settings.dpadTouchEnabled
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("Dpad Touch Increment:")
-                            }
-
-                            C.Slider {
-                                id: touchIncrement
-                                Layout.preferredWidth: 250
-                                from: 1
-                                to: 1079
-                                stepSize: 1
-                                value: Chiaki.settings.dpadTouchIncrement
-                                onMoved: Chiaki.settings.dpadTouchIncrement = value
-
-                                Label {
-                                    anchors {
-                                        left: parent.right
-                                        verticalCenter: parent.verticalCenter
-                                        leftMargin: 10
+                                    C.Button {
+                                        id: controllerMappingChange
+                                        primary: true
+                                        firstInFocusChain: true
+                                        text: qsTr("Change Mapping")
+                                        onClicked: controllerMappingDialog.show({ reset: false })
+                                        KeyNavigation.right: controllerMappingReset
+                                        KeyNavigation.down: backgroundController
                                     }
-                                    text: qsTr("%1 mm").arg(parent.value / 100)
-                                }
-                                KeyNavigation.priority: KeyNavigation.BeforeItem
-                                KeyNavigation.up: dpadTouch
-                                KeyNavigation.down: {
-                                    if(dpadShortcut1.visible)
-                                        dpadShortcut1
-                                    else
-                                        posButtons;
-                                }
-                            }
 
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                Layout.leftMargin: 100
-                                text: qsTr("(0.3 mm)")
-                            }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            visible: Chiaki.settings.dpadTouchEnabled
-                            Layout.alignment: Qt.AlignHCenter
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("Dpad Regular/Touch Combo:")
-                            }
-
-                            C.ComboBox {
-                                id: dpadShortcut1
-                                implicitContentWidthPolicy: ComboBox.WidestText
-                                firstInFocusChain: false
-                                model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
-                                currentIndex: Chiaki.settings.dpadTouchShortcut1
-                                onActivated: index => Chiaki.settings.dpadTouchShortcut1 = index
-                                KeyNavigation.priority: {
-                                    if(!popup.visible)
-                                        KeyNavigation.BeforeItem
-                                    else
-                                        KeyNavigation.AfterItem
-                                }
-                                KeyNavigation.up: touchIncrement
-                                KeyNavigation.down: posButtons
-                                KeyNavigation.left: dpadShortcut1
-                                KeyNavigation.right: dpadShortcut2
-                            }
-
-                            C.ComboBox {
-                                id: dpadShortcut2
-                                implicitContentWidthPolicy: ComboBox.WidestText
-                                firstInFocusChain: false
-                                model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
-                                currentIndex: Chiaki.settings.dpadTouchShortcut2
-                                onActivated: index => Chiaki.settings.dpadTouchShortcut2 = index
-                                KeyNavigation.priority: {
-                                    if(!popup.visible)
-                                        KeyNavigation.BeforeItem
-                                    else
-                                        KeyNavigation.AfterItem
-                                }
-                                KeyNavigation.up: touchIncrement
-                                KeyNavigation.down: posButtons
-                                KeyNavigation.left: dpadShortcut1
-                                KeyNavigation.right: dpadShortcut3
-                            }
-
-                            C.ComboBox {
-                                id: dpadShortcut3
-                                implicitContentWidthPolicy: ComboBox.WidestText
-                                firstInFocusChain: false
-                                model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
-                                currentIndex: Chiaki.settings.dpadTouchShortcut3
-                                onActivated: index => Chiaki.settings.dpadTouchShortcut3 = index
-                                KeyNavigation.priority: {
-                                    if(!popup.visible)
-                                        KeyNavigation.BeforeItem
-                                    else
-                                        KeyNavigation.AfterItem
-                                }
-                                KeyNavigation.up: touchIncrement
-                                KeyNavigation.down: posButtons
-                                KeyNavigation.left: dpadShortcut2
-                                KeyNavigation.right: dpadShortcut4
-                            }
-
-                            C.ComboBox {
-                                id: dpadShortcut4
-                                implicitContentWidthPolicy: ComboBox.WidestText
-                                firstInFocusChain: false
-                                model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
-                                currentIndex: Chiaki.settings.dpadTouchShortcut4
-                                onActivated: index => Chiaki.settings.dpadTouchShortcut4 = index
-                                KeyNavigation.priority: {
-                                    if(!popup.visible)
-                                        KeyNavigation.BeforeItem
-                                    else
-                                        KeyNavigation.AfterItem
-                                }
-                                KeyNavigation.up: touchIncrement
-                                KeyNavigation.down: posButtons
-                                KeyNavigation.left: dpadShortcut3
-                                KeyNavigation.right: dpadShortcut4
-                            }
-
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("(L1+R1+dpad Up)")
-                            }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            Layout.alignment: Qt.AlignHCenter
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("Buttons By Position:")
-                            }
-
-                            C.CheckBox {
-                                id: posButtons
-                                text: qsTr("Use buttons by position instead of by label")
-                                checked: Chiaki.settings.buttonsByPosition
-                                onToggled: Chiaki.settings.buttonsByPosition = checked
-                                KeyNavigation.priority: KeyNavigation.BeforeItem
-                                KeyNavigation.up: {
-                                    if(dpadShortcut1.visible)
-                                        dpadShortcut1
-                                    else
-                                        dpadTouch;
-                                }
-                                KeyNavigation.down: rumbleHaptics
-                                KeyNavigation.left: posButtons
-                                KeyNavigation.right: posButtons
-                            }
-
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("(Unchecked)")
-                            }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            Layout.alignment: Qt.AlignHCenter
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("Rumble Haptics:")
-                            }
-
-                            C.ComboBox {
-                                id: rumbleHaptics
-                                Layout.preferredWidth: 400
-                                model: [qsTr("Off"), qsTr("Very Weak"), qsTr("Weak"), qsTr("Normal"), qsTr("Strong"), qsTr("Very Strong")]
-                                currentIndex: Chiaki.settings.rumbleHapticsIntensity
-                                onActivated: (index) => Chiaki.settings.rumbleHapticsIntensity = index;
-                            }
-
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("(Normal)")
-                            }
-                        }
-                        RowLayout {
-                            spacing: 10
-                            Layout.alignment: Qt.AlignHCenter
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                text: qsTr("True Haptics Intensity:")
-                            }
-
-                            C.Slider {
-                                id: hapticOverride
-                                Layout.preferredWidth: 250
-                                from: 0
-                                to: 2
-                                stepSize: 0.1
-                                value: Chiaki.settings.hapticOverride
-                                onMoved: Chiaki.settings.hapticOverride = value;
-                                lastInFocusChain: true
-                                Label {
-                                    anchors {
-                                        left: parent.right
-                                        verticalCenter: parent.verticalCenter
-                                        leftMargin: 10
-                                    }
-                                    text: {
-                                        if(parent.value > 0.99 && parent.value < 1.01)
-                                            qsTr("console setting")
-                                        else
-                                            (parent.value * 100).toFixed(0) + qsTr(" % console setting")
+                                    C.Button {
+                                        id: controllerMappingReset
+                                        text: qsTr("Reset Mapping")
+                                        onClicked: controllerMappingDialog.show({ reset: true })
+                                        KeyNavigation.left: controllerMappingChange
+                                        KeyNavigation.down: backgroundController
                                     }
                                 }
                             }
 
-                            Label {
-                                Layout.alignment: Qt.AlignRight
-                                Layout.leftMargin: 250
-                                text: qsTr("(console setting)")
+                            C.SettingsRow {
+                                title: qsTr("Background Controller Events")
+                                description: qsTr("Process controller input when application is in background")
+
+                                C.CheckBox {
+                                    id: backgroundController
+                                    checked: Chiaki.settings.allowJoystickBackgroundEvents
+                                    onToggled: Chiaki.settings.allowJoystickBackgroundEvents = checked
+                                    KeyNavigation.up: controllerMappingChange
+                                    KeyNavigation.down: posButtons
+                                }
+                            }
+
+                            C.SettingsRow {
+                                showDivider: false
+                                title: qsTr("Buttons By Position")
+                                description: qsTr("Use buttons by position instead of by label")
+
+                                C.CheckBox {
+                                    id: posButtons
+                                    checked: Chiaki.settings.buttonsByPosition
+                                    onToggled: Chiaki.settings.buttonsByPosition = checked
+                                    KeyNavigation.priority: KeyNavigation.BeforeItem
+                                    KeyNavigation.up: backgroundController
+                                    KeyNavigation.down: dpadTouch
+                                }
+                            }
+                        }
+
+                        C.SettingsCard {
+                            Layout.fillWidth: true
+                            title: qsTr("D-Pad Touchpad Emulation")
+
+                            C.SettingsRow {
+                                showDivider: Chiaki.settings.dpadTouchEnabled
+                                title: qsTr("Dpad Touchpad Emulation")
+                                description: qsTr("Hold a button combo to simulate touchpad swipes using the D-Pad")
+
+                                C.CheckBox {
+                                    id: dpadTouch
+                                    checked: Chiaki.settings.dpadTouchEnabled
+                                    onToggled: Chiaki.settings.dpadTouchEnabled = !Chiaki.settings.dpadTouchEnabled
+                                    KeyNavigation.priority: KeyNavigation.BeforeItem
+                                    KeyNavigation.up: posButtons
+                                    KeyNavigation.down: touchIncrement.visible ? touchIncrement : rumbleHaptics
+                                }
+                            }
+
+                            C.SettingsRow {
+                                visible: Chiaki.settings.dpadTouchEnabled
+                                title: qsTr("Dpad Touch Increment")
+                                description: qsTr("Distance moved per D-Pad step (default: 0.3 mm)")
+
+                                RowLayout {
+                                    spacing: 12
+
+                                    C.Slider {
+                                        id: touchIncrement
+                                        Layout.preferredWidth: 200
+                                        from: 1
+                                        to: 1079
+                                        stepSize: 1
+                                        value: Chiaki.settings.dpadTouchIncrement
+                                        onMoved: Chiaki.settings.dpadTouchIncrement = value
+                                        KeyNavigation.priority: KeyNavigation.BeforeItem
+                                        KeyNavigation.up: dpadTouch
+                                        KeyNavigation.down: dpadShortcut1
+                                    }
+
+                                    Label {
+                                        Layout.preferredWidth: 72
+                                        horizontalAlignment: Text.AlignRight
+                                        color: "#E2E8F0"
+                                        font.pixelSize: 13
+                                        text: qsTr("%1 mm").arg((touchIncrement.value / 100).toFixed(2))
+                                    }
+                                }
+                            }
+
+                            C.SettingsRow {
+                                showDivider: false
+                                visible: Chiaki.settings.dpadTouchEnabled
+                                title: qsTr("Dpad Regular/Touch Combo")
+                                description: qsTr("Default: L1 + R1 + Dpad Up")
+
+                                GridLayout {
+                                    columns: 2
+                                    rowSpacing: 8
+                                    columnSpacing: 8
+
+                                    C.ComboBox {
+                                        id: dpadShortcut1
+                                        Layout.preferredWidth: 145
+                                        model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
+                                        currentIndex: Chiaki.settings.dpadTouchShortcut1
+                                        onActivated: index => Chiaki.settings.dpadTouchShortcut1 = index
+                                        KeyNavigation.priority: !popup.visible ? KeyNavigation.BeforeItem : KeyNavigation.AfterItem
+                                        KeyNavigation.up: touchIncrement
+                                        KeyNavigation.right: dpadShortcut2
+                                        KeyNavigation.down: dpadShortcut3
+                                    }
+
+                                    C.ComboBox {
+                                        id: dpadShortcut2
+                                        Layout.preferredWidth: 145
+                                        model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
+                                        currentIndex: Chiaki.settings.dpadTouchShortcut2
+                                        onActivated: index => Chiaki.settings.dpadTouchShortcut2 = index
+                                        KeyNavigation.priority: !popup.visible ? KeyNavigation.BeforeItem : KeyNavigation.AfterItem
+                                        KeyNavigation.up: touchIncrement
+                                        KeyNavigation.left: dpadShortcut1
+                                        KeyNavigation.down: dpadShortcut4
+                                    }
+
+                                    C.ComboBox {
+                                        id: dpadShortcut3
+                                        Layout.preferredWidth: 145
+                                        model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
+                                        currentIndex: Chiaki.settings.dpadTouchShortcut3
+                                        onActivated: index => Chiaki.settings.dpadTouchShortcut3 = index
+                                        KeyNavigation.priority: !popup.visible ? KeyNavigation.BeforeItem : KeyNavigation.AfterItem
+                                        KeyNavigation.up: dpadShortcut1
+                                        KeyNavigation.right: dpadShortcut4
+                                        KeyNavigation.down: rumbleHaptics
+                                    }
+
+                                    C.ComboBox {
+                                        id: dpadShortcut4
+                                        Layout.preferredWidth: 145
+                                        model: [qsTr("Not Used"), qsTr("Cross"), qsTr("Moon"), qsTr("Box"), qsTr("Pyramid"), qsTr("Dpad Left"), qsTr("Dpad Right"), qsTr("Dpad Up"), qsTr("Dpad Down"), qsTr("L1"), qsTr("R1"), qsTr("L3"), qsTr("R3"), qsTr("Options"), qsTr("Share"), qsTr("Touchpad"), qsTr("PS")]
+                                        currentIndex: Chiaki.settings.dpadTouchShortcut4
+                                        onActivated: index => Chiaki.settings.dpadTouchShortcut4 = index
+                                        KeyNavigation.priority: !popup.visible ? KeyNavigation.BeforeItem : KeyNavigation.AfterItem
+                                        KeyNavigation.up: dpadShortcut2
+                                        KeyNavigation.left: dpadShortcut3
+                                        KeyNavigation.down: rumbleHaptics
+                                    }
+                                }
+                            }
+                        }
+
+                        C.SettingsCard {
+                            Layout.fillWidth: true
+                            title: qsTr("Haptics & Rumble")
+
+                            C.SettingsRow {
+                                title: qsTr("Rumble Haptics")
+                                description: qsTr("Overall rumble feedback strength (default: Normal)")
+
+                                C.ComboBox {
+                                    id: rumbleHaptics
+                                    Layout.preferredWidth: 220
+                                    model: [qsTr("Off"), qsTr("Very Weak"), qsTr("Weak"), qsTr("Normal"), qsTr("Strong"), qsTr("Very Strong")]
+                                    currentIndex: Chiaki.settings.rumbleHapticsIntensity
+                                    onActivated: (index) => Chiaki.settings.rumbleHapticsIntensity = index
+                                    KeyNavigation.up: dpadShortcut3.visible ? dpadShortcut3 : dpadTouch
+                                    KeyNavigation.down: hapticOverride
+                                }
+                            }
+
+                            C.SettingsRow {
+                                showDivider: false
+                                title: qsTr("True Haptics Intensity")
+                                description: qsTr("Scale DualSense haptic feedback relative to console setting")
+
+                                RowLayout {
+                                    spacing: 12
+
+                                    C.Slider {
+                                        id: hapticOverride
+                                        Layout.preferredWidth: 200
+                                        from: 0
+                                        to: 2
+                                        stepSize: 0.1
+                                        value: Chiaki.settings.hapticOverride
+                                        onMoved: Chiaki.settings.hapticOverride = value
+                                        lastInFocusChain: true
+                                        KeyNavigation.up: rumbleHaptics
+                                    }
+
+                                    Label {
+                                        Layout.preferredWidth: 135
+                                        horizontalAlignment: Text.AlignRight
+                                        color: "#E2E8F0"
+                                        font.pixelSize: 13
+                                        text: {
+                                            if (hapticOverride.value > 0.99 && hapticOverride.value < 1.01)
+                                                qsTr("console setting")
+                                            else
+                                                (hapticOverride.value * 100).toFixed(0) + qsTr("% console setting")
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -3031,10 +2815,8 @@ DialogView {
 
                         C.Button {
                             id: resetPsnTokens
-                            topPadding: 26
                             leftPadding: 30
                             rightPadding: 30
-                            bottomPadding: 26
                             text: qsTr("Clear PSN Token")
                             firstInFocusChain: !openPsnLogin.visible
                             Layout.alignment: Qt.AlignHCenter

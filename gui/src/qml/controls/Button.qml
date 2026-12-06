@@ -11,6 +11,10 @@ Button {
     property bool danger: false
 
     implicitHeight: 40
+    topInset: 0
+    bottomInset: 0
+    topPadding: 0
+    bottomPadding: 0
     leftPadding: 18
     rightPadding: 18
     font.pixelSize: 14

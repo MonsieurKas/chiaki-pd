@@ -8,9 +8,11 @@
 #include <QRegularExpression>
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QPair>
 #include <QVector>
 #include <QThread>
+#include <algorithm>
 
 static void LogCb(ChiakiLogLevel level, const char *msg, void *user);
 static QString SanitizeLogMessage(const QString &msg);
@@ -92,6 +94,15 @@ void SessionLog::Log(ChiakiLogLevel level, const char *msg)
 
 		file->write(str.toLocal8Bit());
 		file->flush();
+
+		constexpr qint64 kMaxSessionLogBytes = 10LL * 1024 * 1024;
+		if(file->size() >= kMaxSessionLogBytes)
+		{
+			file->write("\n[SessionLog] Reached 10 MB log size limit; further file output suppressed.\n");
+			file->flush();
+			delete file;
+			file = nullptr;
+		}
 	}
 }
 
@@ -187,6 +198,8 @@ static QString SanitizeLogMessage(const QString &msg)
 }
 
 #define KEEP_LOG_FILES_COUNT 5
+#define MAX_LOG_DIR_BYTES (25LL * 1024 * 1024)
+#define MAX_LOG_AGE_DAYS 14
 
 QString GetLogBaseDir()
 {
@@ -203,40 +216,108 @@ QString GetLogBaseDir()
 	return dir.absolutePath();
 }
 
+void CleanupLogDirectory(bool reserve_for_new_session)
+{
+	QString dir_str = GetLogBaseDir();
+	if(dir_str.isEmpty())
+		return;
+
+	QDir dir(dir_str);
+	static const QString date_format = "yyyy-MM-dd_HH-mm-ss-zzzzzz";
+	static const QRegularExpression session_log_regex("^chiaki_session_(.*)\\.log$");
+
+	const QFileInfoList entries = dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot);
+	if(entries.isEmpty())
+		return;
+
+	struct LogEntry
+	{
+		QFileInfo info;
+		QDateTime timestamp;
+		bool is_session_log = false;
+		bool is_perf_csv = false;
+	};
+
+	QVector<LogEntry> logs;
+	logs.reserve(entries.size());
+	for(const QFileInfo &fi : entries)
+	{
+		const QString name = fi.fileName();
+		const auto match = session_log_regex.match(name);
+		const bool is_session = match.hasMatch();
+		const bool is_perf = (name == QLatin1String("chiaki_perf_latest.csv"));
+		if(!is_session && !is_perf && !name.endsWith(QLatin1String(".log"), Qt::CaseInsensitive))
+			continue;
+
+		QDateTime ts;
+		if(is_session)
+			ts = QDateTime::fromString(match.captured(1), date_format);
+		if(!ts.isValid())
+			ts = fi.lastModified();
+
+		logs.push_back({ fi, ts, is_session, is_perf });
+	}
+
+	std::sort(logs.begin(), logs.end(), [](const LogEntry &a, const LogEntry &b) {
+		return a.timestamp > b.timestamp;
+	});
+
+	const QDateTime cutoff = QDateTime::currentDateTime().addDays(-MAX_LOG_AGE_DAYS);
+	const int max_session_keep = reserve_for_new_session ? qMax(1, KEEP_LOG_FILES_COUNT - 1) : KEEP_LOG_FILES_COUNT;
+
+	int kept_session_logs = 0;
+	qint64 total_bytes = 0;
+	QVector<LogEntry> surviving;
+	surviving.reserve(logs.size());
+
+	for(const LogEntry &entry : logs)
+	{
+		bool remove_entry = false;
+		if(entry.is_session_log)
+		{
+			if(kept_session_logs >= max_session_keep)
+				remove_entry = true;
+			else if(kept_session_logs > 0 && entry.timestamp.isValid() && entry.timestamp < cutoff)
+				remove_entry = true;
+		}
+		else if(!entry.is_perf_csv && entry.timestamp.isValid() && entry.timestamp < cutoff)
+		{
+			remove_entry = true;
+		}
+
+		if(remove_entry)
+		{
+			dir.remove(entry.info.fileName());
+		}
+		else
+		{
+			if(entry.is_session_log)
+				kept_session_logs++;
+			total_bytes += entry.info.size();
+			surviving.push_back(entry);
+		}
+	}
+
+	// Enforce total directory size cap by removing oldest files first (keeping the newest file if possible)
+	for(int i = surviving.size() - 1; i >= 1 && total_bytes > MAX_LOG_DIR_BYTES; --i)
+	{
+		const qint64 sz = surviving[i].info.size();
+		if(dir.remove(surviving[i].info.fileName()))
+			total_bytes -= sz;
+	}
+}
+
 QString CreateLogFilename()
 {
 	static const QString date_format = "yyyy-MM-dd_HH-mm-ss-zzzzzz";
-	static const QString session_log_wildcard = "chiaki_session_*.log";
-	static const QRegularExpression session_log_regex("chiaki_session_(.*).log");
 
 	QString dir_str = GetLogBaseDir();
 	if(dir_str.isEmpty())
 		return QString();
-	QDir dir = QDir(dir_str);
 
-	dir.setNameFilters({ session_log_wildcard });
-	auto existing_files = dir.entryList();
-	QVector<QPair<QString, QDateTime>> existing_files_date;
-	existing_files_date.resize(existing_files.count());
-	std::transform(existing_files.begin(), existing_files.end(), existing_files_date.begin(), [](const QString &filename) {
-		QDateTime date;
-		auto match = session_log_regex.match(filename);
-		if(match.hasMatch())
-			date = QDateTime::fromString(match.captured(1), date_format);
-		return QPair<QString, QDateTime>(filename, date);
-	});
-	std::sort(existing_files_date.begin(), existing_files_date.end(), [](const QPair<QString, QDateTime> &a, const QPair<QString, QDateTime> &b) {
-		return a.second > b.second;
-	});
+	CleanupLogDirectory(true);
 
-	for(int i=KEEP_LOG_FILES_COUNT; i<existing_files_date.count(); i++)
-	{
-		const auto &pair = existing_files_date[i];
-		if(!pair.second.isValid())
-			break;
-		dir.remove(pair.first);
-	}
-
+	QDir dir(dir_str);
 	QString filename = "chiaki_session_" + QDateTime::currentDateTime().toString(date_format) + ".log";
 	return dir.absoluteFilePath(filename);
 }
