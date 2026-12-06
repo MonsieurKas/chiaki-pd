@@ -4,7 +4,7 @@
 
 <br/>
 
-[![Latest Release](https://img.shields.io/badge/Release-v1.1.0-38BDF8?style=for-the-badge&logo=github)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)
+[![Latest Release](https://img.shields.io/badge/Release-v1.1.1-38BDF8?style=for-the-badge&logo=github)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0070F3?style=for-the-badge&logo=windows)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)
 [![Renderer](https://img.shields.io/badge/Renderer-Vulkan%20%7C%20OpenGL-6366F1?style=for-the-badge)](https://github.com/MonsieurKas/chiaki-pd)
 [![License](https://img.shields.io/badge/License-AGPL--3.0-10B981?style=for-the-badge)](LICENSES/)
@@ -27,9 +27,9 @@ Building on top of that work, **Chiaki-pd** takes its own direction by rethinkin
 
 ## Download & Quick Start (Windows x64)
 
-**[Download Latest Release (v1.1.0)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)**
+**[Download Latest Release (v1.1.1)](https://github.com/MonsieurKas/chiaki-pd/releases/latest)**
 
-1. Go to **[Releases](https://github.com/MonsieurKas/chiaki-pd/releases/latest)** and download `Chiaki-pd-v1.1.0-win64-portable.zip` (or `Chiaki-pd-v1.1.0-Setup-x64.exe` if attached).
+1. Go to **[Releases](https://github.com/MonsieurKas/chiaki-pd/releases/latest)** and download `Chiaki-pd-v1.1.1-win64-portable.zip` (or `Chiaki-pd-v1.1.1-Setup-x64.exe` if attached).
 2. If using the portable `.zip`, extract the entire folder anywhere on your PC (**keep `Chiaki-pd.exe` together with `qml/` and the bundled `.dll` files**).
 3. Launch **`Chiaki-pd.exe`**, pair your PS5 or PS4 once (via local network discovery or PSN Remote Play), and start streaming.
 
@@ -83,7 +83,7 @@ Switch upscalers and target resolutions (`Auto`, `1080p`, `2K QHD`, `4K UHD`) di
 
 ## Branches
 
-- **`production`** — Stable, release-ready snapshots (e.g. `v1.1.0`).
+- **`production`** — Stable, release-ready snapshots (e.g. `v1.1.1`).
 - **`dev`** — Active development branch for upcoming features and fixes.
 
 ---
