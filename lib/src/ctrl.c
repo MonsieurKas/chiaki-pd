@@ -659,8 +659,8 @@ static void *ctrl_thread_func(void *user)
 				}
 				break;
 			}
-			CHIAKI_LOGI(ctrl->session->log, "CTRL RECEIVED");
-			chiaki_log_hexdump(ctrl->session->log, CHIAKI_LOG_INFO, ctrl->recv_buf + ctrl->recv_buf_size, received);
+			CHIAKI_LOGV(ctrl->session->log, "CTRL RECEIVED");
+			chiaki_log_hexdump(ctrl->session->log, CHIAKI_LOG_VERBOSE, ctrl->recv_buf + ctrl->recv_buf_size, received);
 		}
 
 
@@ -892,8 +892,9 @@ static void ctrl_message_received(ChiakiCtrl *ctrl, uint16_t msg_type, uint8_t *
 			ctrl_message_received_switch_to_stream_connection(ctrl, payload, payload_size);
 			break;
 		default:
-			// CHIAKI_LOGW(ctrl->session->log, "Received Ctrl Message with unknown type %#x", msg_type);
-			chiaki_log_hexdump(ctrl->session->log, CHIAKI_LOG_WARNING, payload, payload_size);
+			CHIAKI_LOGD(ctrl->session->log, "Received unhandled Ctrl Message type %#x (size %llu)", (unsigned int)msg_type, (unsigned long long)payload_size);
+			if(payload_size > 0)
+				chiaki_log_hexdump(ctrl->session->log, CHIAKI_LOG_DEBUG, payload, payload_size);
 			break;
 	}
 }
@@ -993,7 +994,7 @@ static void ctrl_message_received_heartbeat_req(ChiakiCtrl *ctrl, uint8_t *paylo
 	if(payload_size != 0)
 		CHIAKI_LOGW(ctrl->session->log, "Ctrl received Heartbeat request with non-empty payload");
 
-	CHIAKI_LOGI(ctrl->session->log, "Ctrl received Heartbeat, sending reply");
+	CHIAKI_LOGV(ctrl->session->log, "Ctrl received Heartbeat, sending reply");
 	ctrl_message_send(ctrl, CTRL_MESSAGE_TYPE_HEARTBEAT_REP, NULL, 0);
 	ctrl->heartbeat_rep_last_ms = chiaki_time_now_monotonic_ms();
 }

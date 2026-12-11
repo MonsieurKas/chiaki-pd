@@ -66,6 +66,7 @@ private:
 	qint64 session_start_us_ = 0;
 	qint64 window_start_us_ = 0;
 	qint64 stutter_threshold_us_ = 25000;
+	qint64 big_stutter_threshold_us_ = 50000;
 	qint64 last_present_complete_us_ = 0;
 
 	// Window counters
@@ -75,6 +76,7 @@ private:
 	int win_overwritten_ = 0;
 	int win_repeats_ = 0;
 	int win_stutters_ = 0;
+	int win_big_stutters_ = 0;
 	int win_rx_stutters_ = 0;
 	qint64 win_dt_max_us_ = 0;
 	qint64 win_rx_dt_max_us_ = 0;
@@ -101,6 +103,7 @@ private:
 	qint64 total_overwritten_ = 0;
 	qint64 total_repeats_ = 0;
 	qint64 total_stutters_ = 0;
+	qint64 total_big_stutters_ = 0;
 	qint64 total_rx_stutters_ = 0;
 	qint64 session_dt_max_us_ = 0;
 	qint64 session_rx_dt_max_us_ = 0;

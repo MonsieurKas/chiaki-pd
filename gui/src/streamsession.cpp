@@ -40,6 +40,7 @@
 #define HAPTIC_RUMBLE_MIN_STRENGTH 100
 
 #define MICROPHONE_SAMPLES 480
+static constexpr int kHapticsRetryDelaysMs[] = { 250, 500, 500, 1000, 1000, 2000, 2000, 4000 };
 static bool isDualSenseAudioDeviceName(const QString &name)
 {
 #ifdef Q_OS_LINUX
@@ -643,10 +644,10 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 	sdeck = sdeck_new();
 	// no concept of hotplug for Steam Deck so turn off if not detected immediately
 	if(!sdeck)
-		CHIAKI_LOGI(GetChiakiLog(), "Steam Deck not found ... Steam Deck native features disabled\n\n");
+		CHIAKI_LOGI(GetChiakiLog(), "Steam Deck not found ... Steam Deck native features disabled");
 	else
 	{
-		CHIAKI_LOGI(GetChiakiLog(), "Connected Steam Deck ... gyro online\n\n");
+		CHIAKI_LOGI(GetChiakiLog(), "Connected Steam Deck ... gyro online");
 		vertical_sdeck = connect_info.vertical_sdeck;
 		chiaki_accel_new_zero_set_inactive(&sdeck_accel_zero, false);
 		chiaki_accel_new_zero_set_inactive(&sdeck_real_accel, true);
@@ -1264,10 +1265,9 @@ void StreamSession::RetryHaptics(quint64 generation)
 			break;
 		}
 	}
-	static const int retry_delays_ms[] = { 500, 1000, 1000, 2000, 2000, 4000, 4000 };
-	if(!possibly_wired_dualsense || haptics_retry_attempt >= std::size(retry_delays_ms))
+	if(!possibly_wired_dualsense || haptics_retry_attempt >= std::size(kHapticsRetryDelaysMs))
 		return;
-	QTimer::singleShot(retry_delays_ms[haptics_retry_attempt++], this, [this, generation] { RetryHaptics(generation); });
+	QTimer::singleShot(kHapticsRetryDelaysMs[haptics_retry_attempt++], this, [this, generation] { RetryHaptics(generation); });
 }
 
 void StreamSession::DpadSendFeedbackState()
@@ -1914,7 +1914,7 @@ void StreamSession::ConnectHaptics()
 		});
 		return;
 	}
-	if(haptics_retry_attempt < 7)
+	if(haptics_retry_attempt < std::size(kHapticsRetryDelaysMs))
 		CHIAKI_LOGD(log.GetChiakiLog(), "DualSense haptics audio device not ready yet (attempt %zu)", haptics_retry_attempt);
 	else
 		CHIAKI_LOGW(log.GetChiakiLog(), "DualSense features were enabled and a DualSense is connected, but could not find the DualSense audio device!");
