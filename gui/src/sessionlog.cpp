@@ -86,7 +86,7 @@ void SessionLog::Log(ChiakiLogLevel level, const char *msg)
 	QMutexLocker lock(&file_mutex);
 	if(file && !shutdown.loadRelaxed())
 	{
-		static const QString date_format = "yyyy-MM-dd HH:mm:ss:zzzzzz";
+		static const QString date_format = "yyyy-MM-dd HH:mm:ss.zzz";
 		QString str = QString("[%1] [%2] %3\n").arg(
 				QDateTime::currentDateTime().toString(date_format),
 				QString(chiaki_log_level_char(level)),
@@ -223,7 +223,8 @@ void CleanupLogDirectory(bool reserve_for_new_session)
 		return;
 
 	QDir dir(dir_str);
-	static const QString date_format = "yyyy-MM-dd_HH-mm-ss-zzzzzz";
+	static const QString date_format = "yyyy-MM-dd_HH-mm-ss-zzz";
+	static const QString legacy_date_format = "yyyy-MM-dd_HH-mm-ss-zzzzzz";
 	static const QRegularExpression session_log_regex("^chiaki_session_(.*)\\.log$");
 
 	const QFileInfoList entries = dir.entryInfoList(QDir::Files | QDir::NoDotAndDotDot);
@@ -251,7 +252,11 @@ void CleanupLogDirectory(bool reserve_for_new_session)
 
 		QDateTime ts;
 		if(is_session)
+		{
 			ts = QDateTime::fromString(match.captured(1), date_format);
+			if(!ts.isValid())
+				ts = QDateTime::fromString(match.captured(1), legacy_date_format);
+		}
 		if(!ts.isValid())
 			ts = fi.lastModified();
 
@@ -309,7 +314,7 @@ void CleanupLogDirectory(bool reserve_for_new_session)
 
 QString CreateLogFilename()
 {
-	static const QString date_format = "yyyy-MM-dd_HH-mm-ss-zzzzzz";
+	static const QString date_format = "yyyy-MM-dd_HH-mm-ss-zzz";
 
 	QString dir_str = GetLogBaseDir();
 	if(dir_str.isEmpty())

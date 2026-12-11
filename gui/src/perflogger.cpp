@@ -9,6 +9,7 @@ Q_DECLARE_LOGGING_CATEGORY(chiakiGui)
 
 namespace {
 constexpr qint64 kFlushIntervalUs = 2000000;
+constexpr qint64 kDecodeFallbackFlushDelayUs = 250000;
 }
 
 PerfLogger &PerfLogger::instance()
@@ -40,6 +41,9 @@ void PerfLogger::beginSession(const QString &log_dir, const SessionConfig &cfg)
 	stutter_threshold_us_ = cfg.fps > 0
 		? static_cast<qint64>((1500000.0 / static_cast<double>(cfg.fps)) + 0.5)
 		: 25000;
+	big_stutter_threshold_us_ = cfg.fps > 0
+		? static_cast<qint64>((3000000.0 / static_cast<double>(cfg.fps)) + 0.5)
+		: 50000;
 
 	win_rx_frames_ = 0;
 	win_present_frames_ = 0;
@@ -47,6 +51,7 @@ void PerfLogger::beginSession(const QString &log_dir, const SessionConfig &cfg)
 	win_overwritten_ = 0;
 	win_repeats_ = 0;
 	win_stutters_ = 0;
+	win_big_stutters_ = 0;
 	win_rx_stutters_ = 0;
 	win_dt_max_us_ = 0;
 	win_rx_dt_max_us_ = 0;
@@ -71,6 +76,7 @@ void PerfLogger::beginSession(const QString &log_dir, const SessionConfig &cfg)
 	total_overwritten_ = 0;
 	total_repeats_ = 0;
 	total_stutters_ = 0;
+	total_big_stutters_ = 0;
 	total_rx_stutters_ = 0;
 	session_dt_max_us_ = 0;
 	session_rx_dt_max_us_ = 0;
@@ -85,7 +91,7 @@ void PerfLogger::beginSession(const QString &log_dir, const SessionConfig &cfg)
 				"elapsed_s,rx_fps,present_fps,dropped,overwritten,repeats,stutters,dt_max_ms,"
 				"rx_stutters,rx_dt_max_ms,dec_avg_ms,dec_max_ms,"
 				"prep_avg_ms,prep_max_ms,render_avg_ms,render_max_ms,swap_avg_ms,swap_max_ms,"
-				"e2e_avg_ms,e2e_max_ms,src_res,dst_res\n");
+				"e2e_avg_ms,e2e_max_ms,src_res,dst_res,big_stutters\n");
 			csv_file_.flush();
 		} else {
 			qCWarning(chiakiGui) << "[perf] failed to open telemetry CSV:" << csv_path;
@@ -158,7 +164,7 @@ void PerfLogger::recordDecodedFrame(qint64 prep_us, qint64 dec_us, qint64 rx_dt_
 		last_src_h_ = src_h;
 	}
 
-	if (seen_first_video_frame_ && now_us - window_start_us_ >= kFlushIntervalUs)
+	if (seen_first_video_frame_ && now_us - window_start_us_ >= kFlushIntervalUs + kDecodeFallbackFlushDelayUs)
 		flushWindowLocked(now_us);
 }
 
@@ -203,6 +209,10 @@ void PerfLogger::recordPresentedFrame(qint64 render_us,
 		if (dt_us >= stutter_threshold_us_) {
 			win_stutters_++;
 			total_stutters_++;
+		}
+		if (dt_us >= big_stutter_threshold_us_) {
+			win_big_stutters_++;
+			total_big_stutters_++;
 		}
 	}
 	last_present_complete_us_ = now_us;
@@ -278,6 +288,7 @@ void PerfLogger::flushWindowLocked(qint64 now_us)
 		<< " ovw=" << win_overwritten_
 		<< " rep=" << win_repeats_
 		<< " stut=" << win_stutters_
+		<< " big_stut=" << win_big_stutters_
 		<< " dt_max_ms=" << QString::number(dt_max_ms, 'f', 2)
 		<< " rx_stut=" << win_rx_stutters_
 		<< " rx_dt_max_ms=" << QString::number(rx_dt_max_ms, 'f', 2)
@@ -289,7 +300,7 @@ void PerfLogger::flushWindowLocked(qint64 now_us)
 		<< " res=" << src_res << "->" << dst_res;
 
 	if (csv_file_.isOpen()) {
-		const QString line = QStringLiteral("%1,%2,%3,%4,%5,%6,%7,%8,%9,%10,%11,%12,%13,%14,%15,%16,%17,%18,%19,%20,%21,%22\n")
+		const QString line = QStringLiteral("%1,%2,%3,%4,%5,%6,%7,%8,%9,%10,%11,%12,%13,%14,%15,%16,%17,%18,%19,%20,%21,%22,%23\n")
 			.arg(QString::number(elapsed_s, 'f', 2))
 			.arg(QString::number(rx_fps, 'f', 2))
 			.arg(QString::number(present_fps, 'f', 2))
@@ -311,7 +322,8 @@ void PerfLogger::flushWindowLocked(qint64 now_us)
 			.arg(QString::number(e2e_avg_ms, 'f', 3))
 			.arg(QString::number(e2e_max_ms, 'f', 3))
 			.arg(src_res)
-			.arg(dst_res);
+			.arg(dst_res)
+			.arg(win_big_stutters_);
 		csv_file_.write(line.toUtf8());
 		csv_file_.flush();
 	}
@@ -323,6 +335,7 @@ void PerfLogger::flushWindowLocked(qint64 now_us)
 	win_overwritten_ = 0;
 	win_repeats_ = 0;
 	win_stutters_ = 0;
+	win_big_stutters_ = 0;
 	win_rx_stutters_ = 0;
 	win_dt_max_us_ = 0;
 	win_rx_dt_max_us_ = 0;
@@ -359,6 +372,7 @@ void PerfLogger::endSession(const QString &reason)
 		<< " total_overwritten=" << total_overwritten_
 		<< " total_repeats=" << total_repeats_
 		<< " total_stutters=" << total_stutters_
+		<< " total_big_stutters=" << total_big_stutters_
 		<< " total_rx_stutters=" << total_rx_stutters_
 		<< " max_dt_ms=" << QString::number(static_cast<double>(session_dt_max_us_) / 1000.0, 'f', 2)
 		<< " max_rx_dt_ms=" << QString::number(static_cast<double>(session_rx_dt_max_us_) / 1000.0, 'f', 2)

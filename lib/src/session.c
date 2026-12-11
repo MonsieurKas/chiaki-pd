@@ -683,12 +683,18 @@ ctrl_failed:
 	chiaki_mutex_lock(&session->state_mutex);
 	if(err == CHIAKI_ERR_DISCONNECTED)
 	{
-		CHIAKI_LOGE(session->log, "Remote disconnected from StreamConnection");
-		if(!strcmp(session->stream_connection.remote_disconnect_reason, "Server shutting down"))
+		const char *reason = session->stream_connection.remote_disconnect_reason;
+		if(reason && !strcmp(reason, "Server shutting down"))
+		{
+			CHIAKI_LOGI(session->log, "Remote shut down StreamConnection");
 			session->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_SHUTDOWN;
+		}
 		else
+		{
+			CHIAKI_LOGE(session->log, "Remote disconnected from StreamConnection");
 			session->quit_reason = CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_DISCONNECTED;
-		session->quit_reason_str = strdup(session->stream_connection.remote_disconnect_reason);
+		}
+		session->quit_reason_str = reason ? strdup(reason) : NULL;
 	}
 	else if(err != CHIAKI_ERR_SUCCESS && err != CHIAKI_ERR_CANCELED)
 	{

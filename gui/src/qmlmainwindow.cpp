@@ -5285,7 +5285,7 @@ void QmlMainWindow::init(Settings *settings, bool exit_app_on_stream_exit) {
 renderer_backend_ready:
   struct pl_cache_params cache_params = {
       .log = placebo_log,
-      .max_total_size = 10 << 20, // 10 MB
+      .max_total_size = 32 << 20, // 32 MB
   };
   placebo_cache = pl_cache_create(&cache_params);
   pl_gpu_set_cache(placeboGpu(), placebo_cache);
