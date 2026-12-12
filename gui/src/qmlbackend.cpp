@@ -3227,7 +3227,10 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
 
     // 3. Stream quality profiles (PS5 & PS4, Local & Remote)
     const bool weakCpuAndNoHw = !useZeroCopy && cpu.threads < 4;
-    const int localBitratePs5 = net.isWifi ? 35000 : ((net.linkSpeedMbps > 0 && net.linkSpeedMbps < 200) ? 30000 : 70000);
+    // PS5 Remote Play's H.265 encoder/packetizer exhibits periodic 33-50 ms gaps,
+    // paired bursts, and multi-second stalls when pushed to 70 Mbps even on 1 Gbps LAN.
+    // 35 Mbps is near-lossless for 1080p60 H.265 while keeping frame pacing smooth.
+    const int localBitratePs5 = net.isWifi ? 30000 : ((net.linkSpeedMbps > 0 && net.linkSpeedMbps < 200) ? 30000 : 35000);
     const int remoteBitratePs5 = weakCpuAndNoHw ? 12000 : (net.isWifi ? 15000 : 20000);
     const int localBitratePs4 = net.isWifi ? 25000 : 35000;
     const int remoteBitratePs4 = net.isWifi ? 10000 : 15000;

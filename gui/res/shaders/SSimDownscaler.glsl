@@ -53,5 +53,7 @@ vec4 hook() {
 	// Soft neighborhood clamp (allows subtle micro-contrast lift without ringing)
 	vec3 margin = 0.04 * (local_max - local_min);
 	vec3 final_rgb = clamp(restored, local_min - margin, local_max + margin);
-	return vec4(clamp(final_rgb, 0.0, 1.0), center.a);
+	// Preserve linear HDR highlights (> 1.0 / 203 nits) before libplacebo tone-mapping,
+	// while keeping SDR [0, 1] upper clamping identical.
+	return vec4(clamp(final_rgb, vec3(0.0), max(local_max, vec3(1.0))), center.a);
 }

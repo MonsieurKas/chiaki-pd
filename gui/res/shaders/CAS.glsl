@@ -34,9 +34,10 @@ vec4 hook() {
 	vec3 mx2 = max(mx, max(max(a, c), max(g, i)));
 	mx = (mx + mx2) * 0.5;
 
-	// Smooth minimum distance to signal limit divided by peak
+	// Smooth minimum distance to signal limit divided by peak (preserve HDR > 1.0 headroom)
+	vec3 peak_limit = max(mx, vec3(1.0));
 	vec3 rcp_mx = 1.0 / max(mx, vec3(1e-5));
-	vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) * rcp_mx, 0.0, 1.0));
+	vec3 amp = sqrt(clamp(min(mn, max(peak_limit - mx, vec3(0.0))) * rcp_mx, 0.0, 1.0));
 
 	// Filter shape controlled by CAS_SHARPNESS in [0, 1]
 	float peak = -1.0 / mix(8.0, 5.0, clamp(float(CAS_SHARPNESS), 0.0, 1.0));
@@ -45,5 +46,5 @@ vec4 hook() {
 	// Per-channel reciprocal weight sum
 	vec3 rcp_w = 1.0 / (1.0 + 4.0 * w);
 	vec3 out_rgb = ((b + d + f + h) * w + e) * rcp_w;
-	return vec4(clamp(out_rgb, 0.0, 1.0), center.a);
+	return vec4(clamp(out_rgb, vec3(0.0), peak_limit), center.a);
 }
