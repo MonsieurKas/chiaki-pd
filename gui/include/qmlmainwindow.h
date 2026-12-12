@@ -132,6 +132,7 @@ public:
     double queueDepthAverage() const;
     double pendingFrameAge() const;
     QString describePlaceboDiscardReason(qint64 now_us) const;
+    void logDecodedFrameColorOnce(const AVFrame *frame);
 
     bool amdCard() const;
     bool nvidiaCard() const;
@@ -556,6 +557,8 @@ private:
     QAtomicInteger<int> cached_display_target_contrast{0};
     QAtomicInteger<int> cached_swapchain_width{0};
     QAtomicInteger<int> cached_swapchain_height{0};
+    QAtomicInteger<int> logged_session_avframe_color{0};
+    QAtomicInteger<int> logged_session_render_color{0};
 
     struct {
         PFN_vkGetDeviceProcAddr vkGetDeviceProcAddr;

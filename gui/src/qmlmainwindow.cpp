@@ -2151,6 +2151,8 @@ static bool map_frame(pl_gpu gpu, pl_tex *tex,
                       struct pl_frame *out_frame) {
   AVFrame *frame = reinterpret_cast<AVFrame *>(src->frame_data);
   QmlMainWindow *q = reinterpret_cast<QmlMainWindow *>(frame->opaque);
+  if (q)
+    q->logDecodedFrameColorOnce(frame);
 #ifdef Q_OS_WIN
   if (extractD3D11VkFramePayload(frame) != nullptr) {
     if (!q || !q->mapD3D11SharedFrame(frame, out_frame)) {
@@ -2259,6 +2261,23 @@ static AVFrame *clone_frame_for_replay(const AVFrame *frame) {
     return nullptr;
 
   return av_frame_clone(frame);
+}
+
+static bool isStartupWarmupFrame(const AVFrame *frame) {
+  AVBufferRef *marker = startupWarmupFrameMarker();
+  return marker && frame && frame->opaque_ref &&
+         frame->opaque_ref->data == marker->data;
+}
+
+static const char *plColorLevelsName(enum pl_color_levels levels) {
+  switch (levels) {
+  case PL_COLOR_LEVELS_LIMITED:
+    return "limited";
+  case PL_COLOR_LEVELS_FULL:
+    return "full";
+  default:
+    return "unknown";
+  }
 }
 
 static AVFrame *make_fallback_snapshot_frame(const AVFrame *frame) {
@@ -3746,6 +3765,36 @@ QString QmlMainWindow::describePlaceboDiscardReason(qint64 now_us) const {
       .arg(render_active_now)
       .arg(pending_during_cycle)
       .arg(present_vsync_enabled ? 1 : 0);
+}
+
+void QmlMainWindow::logDecodedFrameColorOnce(const AVFrame *frame) {
+  if (!frame || isStartupWarmupFrame(frame))
+    return;
+  if (!logged_session_avframe_color.testAndSetAcquire(0, 1))
+    return;
+
+  const AVPixelFormat fmt = static_cast<AVPixelFormat>(frame->format);
+  AVPixelFormat sw_fmt = fmt;
+  if (frame->hw_frames_ctx && frame->hw_frames_ctx->data) {
+    const auto *hwfc =
+        reinterpret_cast<const AVHWFramesContext *>(frame->hw_frames_ctx->data);
+    sw_fmt = hwfc->sw_format;
+  }
+
+  const char *fmt_name = av_get_pix_fmt_name(fmt);
+  const char *sw_fmt_name = av_get_pix_fmt_name(sw_fmt);
+  const char *spc_name = av_color_space_name(frame->colorspace);
+  const char *range_name = av_color_range_name(frame->color_range);
+  const char *prim_name = av_color_primaries_name(frame->color_primaries);
+  const char *trc_name = av_color_transfer_name(frame->color_trc);
+
+  qCInfo(chiakiGui).nospace()
+      << "[color] avframe fmt=" << (fmt_name ? fmt_name : "unknown")
+      << " sw_fmt=" << (sw_fmt_name ? sw_fmt_name : "unknown")
+      << " spc=" << (spc_name ? spc_name : "unknown")
+      << " range=" << (range_name ? range_name : "unknown")
+      << " prim=" << (prim_name ? prim_name : "unknown")
+      << " trc=" << (trc_name ? trc_name : "unknown");
 }
 
 void QmlMainWindow::updateQueueDepthAverage(int depth) {
@@ -5362,6 +5411,8 @@ renderer_backend_ready:
         if (s && hub_size_locked)
           unlockStreamWindowSize();
         stream_session_active.storeRelease(s ? 1 : 0);
+        logged_session_avframe_color.storeRelease(0);
+        logged_session_render_color.storeRelease(0);
         startup_video_visible_generation.fetchAndAddRelaxed(1);
         grab_input = 0;
         if (session)
@@ -7520,6 +7571,7 @@ void QmlMainWindow::render() {
     if (incoming) {
       active_frame_is_new_video = true;
       active_frame_delivery_us = incoming_delivery_us;
+      logDecodedFrameColorOnce(incoming);
       unmapDirectFrame();
 #ifdef Q_OS_WIN
       if (extractD3D11VkFramePayload(incoming) != nullptr) {
@@ -8406,6 +8458,28 @@ void QmlMainWindow::render() {
   const bool nis_active = (fsrcnnx_hook == nis_hook && nis_hook != nullptr);
   const bool use_cas = allow_quality_hooks && desired_cas > 0 &&
                        !nis_active && cas_hook != nullptr;
+
+  if (hint_frame != nullptr && frame_mix.num_frames > 0 &&
+      logged_session_avframe_color.loadAcquire() != 0 &&
+      logged_session_render_color.testAndSetAcquire(0, 1)) {
+    const char *src_sys = pl_color_system_name(hint_frame->repr.sys);
+    const char *src_levels = plColorLevelsName(hint_frame->repr.levels);
+    const char *src_prim = pl_color_primaries_name(hint_frame->color.primaries);
+    const char *src_trc = pl_color_transfer_name(hint_frame->color.transfer);
+    const char *dst_prim = pl_color_primaries_name(target_frame.color.primaries);
+    const char *dst_trc = pl_color_transfer_name(target_frame.color.transfer);
+    qCInfo(chiakiGui).nospace()
+        << "[color] render src_sys=" << (src_sys ? src_sys : "unknown")
+        << " src_levels=" << (src_levels ? src_levels : "unknown")
+        << " src_prim=" << (src_prim ? src_prim : "unknown")
+        << " src_trc=" << (src_trc ? src_trc : "unknown")
+        << " src_max_luma=" << hint_frame->color.hdr.max_luma
+        << " target_prim=" << (dst_prim ? dst_prim : "unknown")
+        << " target_trc=" << (dst_trc ? dst_trc : "unknown")
+        << " target_max_luma=" << target_frame.color.hdr.max_luma
+        << " ssim=" << (use_ssim ? 1 : 0)
+        << " cas=" << (use_cas ? desired_cas : 0);
+  }
 
   const struct pl_hook *single_pass_hooks[4] = {};
   int single_pass_hook_count = 0;
