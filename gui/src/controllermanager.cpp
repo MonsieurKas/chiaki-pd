@@ -568,7 +568,9 @@ inline bool Controller::HandleButtonEvent(SDL_ControllerButtonEvent event) {
 			ps_btn = CHIAKI_CONTROLLER_BUTTON_OPTIONS;
 			break;
 		case SDL_CONTROLLER_BUTTON_BACK:
-			ps_btn = CHIAKI_CONTROLLER_BUTTON_SHARE;
+			// Xbox/Switch/etc. have no touchpad. Map View/Back to touchpad
+			// click so games like GTA that use the pad for the map still work.
+			ps_btn = IsPS() ? CHIAKI_CONTROLLER_BUTTON_SHARE : CHIAKI_CONTROLLER_BUTTON_TOUCHPAD;
 			break;
 		case SDL_CONTROLLER_BUTTON_GUIDE:
 			ps_btn = CHIAKI_CONTROLLER_BUTTON_PS;
