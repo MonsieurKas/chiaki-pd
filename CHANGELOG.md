@@ -4,7 +4,7 @@ All notable changes to **Chiaki-pd** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [v1.1.2] - 2026-12-19
 
 ### Changed
 - **Measured Auto-Optimize:** Clicking Auto now runs live capability tests (hardware decoder open, GPU 1080p→1440p scale timing, RTX VSR probe, CPU conversion bench, and path ping/jitter/loss) and applies stream, bitrate, and upscaler settings from those results.
