@@ -177,6 +177,18 @@ Item {
         autoOptimizeDialog.open();
     }
 
+    function beginAutoOptimize(hostIndex, restoreTarget) {
+        if (Chiaki.autoOptimizeRunning)
+            return;
+        autoOptimizeDialog.optimizeResult = ({});
+        autoOptimizeDialog.testing = true;
+        autoOptimizeDialog.testStatus = qsTr("Starting capability tests");
+        autoOptimizeDialog.testPercent = 2;
+        autoOptimizeDialog.restoreFocusItem = restoreTarget !== undefined ? restoreTarget : Window.window.activeFocusItem;
+        autoOptimizeDialog.open();
+        Chiaki.startAutoOptimize(hostIndex);
+    }
+
     function showRendererFallbackDialog(reason) {
         showInfoDialog(qsTr("Renderer Fallback"),
                        qsTr("Vulkan renderer is unavailable and Chiaki-pd switched to OpenGL.\n\nReason: %1").arg(reason));
@@ -643,6 +655,22 @@ Item {
 
         function onWakeupStartInitiated() {
             stack.replace(stack.get(0), autoConnectViewComponent, {}, StackView.Immediate);
+        }
+
+        function onAutoOptimizeProgress(step, percent) {
+            autoOptimizeDialog.testStatus = step;
+            autoOptimizeDialog.testPercent = percent;
+        }
+
+        function onAutoOptimizeFinished(result) {
+            autoOptimizeDialog.testing = false;
+            autoOptimizeDialog.optimizeResult = result || ({});
+            autoOptimizeDialog.open();
+        }
+
+        function onAutoOptimizeCancelled() {
+            autoOptimizeDialog.testing = false;
+            autoOptimizeDialog.close();
         }
     }
 

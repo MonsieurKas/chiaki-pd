@@ -656,9 +656,8 @@ DialogView {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            const res = Chiaki.applyAutoOptimize(-1);
-                                            if (res && typeof root.showAutoOptimizeDialog === "function")
-                                                root.showAutoOptimizeDialog(res);
+                                            if (typeof root.beginAutoOptimize === "function")
+                                                root.beginAutoOptimize(-1);
                                         }
                                     }
                                 }

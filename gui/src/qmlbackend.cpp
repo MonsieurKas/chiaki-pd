@@ -1,4 +1,5 @@
 #include "qmlbackend.h"
+#include "autooptimizetest.h"
 #include "qmlsettings.h"
 #include "qmlmainwindow.h"
 #include "streamsession.h"
@@ -40,6 +41,7 @@
 #include <QDesktopServices>
 #include <QtConcurrent>
 #include <QTimer>
+#include <QPointer>
 #include <algorithm>
 
 extern "C" {
@@ -584,6 +586,10 @@ bool QmlBackend::prepareFrameForPresentation(ChiakiFfmpegFrame &frame, bool use_
 
 QmlBackend::~QmlBackend()
 {
+    auto_optimize_cancel.store(true, std::memory_order_relaxed);
+    disconnect(&auto_optimize_watcher, nullptr, this, nullptr);
+    if (auto_optimize_future.isRunning())
+        auto_optimize_future.waitForFinished();
     teardownSession();
 #ifdef CHIAKI_HAVE_WEBENGINE
     if(request_interceptor)
@@ -3029,193 +3035,112 @@ void PsnConnectionWorker::ConnectPsnConnection(StreamSession *session, const QSt
     emit resultReady(result);
 }
 
-namespace {
-
-struct AutoCpuProbe {
-    QString name;
-    int threads = 1;
-};
-
-struct AutoNetworkProbe {
-    bool isWired = true;
-    bool isWifi = false;
-    bool isRemote = false;
-    int linkSpeedMbps = 0;
-    QString adapterLabel;
-};
-
-AutoCpuProbe detectCpuInfo()
+bool QmlBackend::autoOptimizeRunning() const
 {
-    AutoCpuProbe info;
-    info.threads = qMax(1, QThread::idealThreadCount());
-#ifdef Q_OS_WINDOWS
-    QSettings reg(QStringLiteral("HKEY_LOCAL_MACHINE\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0"),
-                  QSettings::NativeFormat);
-    info.name = reg.value(QStringLiteral("ProcessorNameString")).toString().simplified();
-#endif
-    if (info.name.isEmpty())
-        info.name = QSysInfo::currentCpuArchitecture();
-    return info;
+    return auto_optimize_running;
 }
 
-bool isPrivateLanAddress(const QString &addr)
+void QmlBackend::cancelAutoOptimize()
 {
-    const QString trimmed = addr.trimmed().toLower();
-    if (trimmed.isEmpty())
-        return false;
-    if (trimmed == QStringLiteral("localhost") || trimmed.startsWith(QStringLiteral("127."))
-        || trimmed.startsWith(QStringLiteral("10.")) || trimmed.startsWith(QStringLiteral("192.168.")))
-        return true;
-    if (trimmed.startsWith(QStringLiteral("172."))) {
-        const QStringList parts = trimmed.split(QLatin1Char('.'));
-        if (parts.size() == 4) {
-            bool ok = false;
-            const int second = parts[1].toInt(&ok);
-            if (ok && second >= 16 && second <= 31)
-                return true;
-        }
-    }
-    if (trimmed.startsWith(QStringLiteral("fe80:")) || trimmed.startsWith(QStringLiteral("fc"))
-        || trimmed.startsWith(QStringLiteral("fd")))
-        return true;
-    return false;
+    if (!auto_optimize_running)
+        return;
+    auto_optimize_cancel.store(true, std::memory_order_relaxed);
 }
 
-AutoNetworkProbe detectActiveLinkType(const QString &hostAddr, bool forceRemote)
+void QmlBackend::finishAutoOptimizeRun(bool cancelled)
 {
-    AutoNetworkProbe probe;
-    probe.isRemote = forceRemote || (!hostAddr.isEmpty() && !isPrivateLanAddress(hostAddr));
-    probe.adapterLabel = probe.isRemote ? QStringLiteral("Remote PSN") : QStringLiteral("LAN Direct");
-
-#ifdef Q_OS_WINDOWS
-    HMODULE iphlp = LoadLibraryW(L"iphlpapi.dll");
-    if (iphlp) {
-        using FnGetBestInterface = DWORD(WINAPI *)(IPAddr, PDWORD);
-        using FnGetAdaptersAddresses = ULONG(WINAPI *)(ULONG, ULONG, PVOID, PIP_ADAPTER_ADDRESSES, PULONG);
-        auto fnGetBestInterface = reinterpret_cast<FnGetBestInterface>(GetProcAddress(iphlp, "GetBestInterface"));
-        auto fnGetAdaptersAddresses = reinterpret_cast<FnGetAdaptersAddresses>(GetProcAddress(iphlp, "GetAdaptersAddresses"));
-
-        DWORD bestIfIndex = 0;
-        if (fnGetBestInterface) {
-            IN_ADDR destAddr{};
-            const QByteArray targetUtf8 = (!probe.isRemote && !hostAddr.isEmpty())
-                ? hostAddr.toUtf8()
-                : QByteArrayLiteral("8.8.8.8");
-            if (inet_pton(AF_INET, targetUtf8.constData(), &destAddr) != 1)
-                inet_pton(AF_INET, "8.8.8.8", &destAddr);
-            if (fnGetBestInterface(destAddr.S_un.S_addr, &bestIfIndex) != NO_ERROR)
-                bestIfIndex = 0;
-        }
-
-        if (fnGetAdaptersAddresses) {
-            ULONG bufLen = 16 * 1024;
-            QByteArray buffer(static_cast<int>(bufLen), '\0');
-            auto *addrs = reinterpret_cast<PIP_ADAPTER_ADDRESSES>(buffer.data());
-            ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
-            ULONG res = fnGetAdaptersAddresses(AF_INET, flags, nullptr, addrs, &bufLen);
-            if (res == ERROR_BUFFER_OVERFLOW) {
-                buffer.resize(static_cast<int>(bufLen));
-                addrs = reinterpret_cast<PIP_ADAPTER_ADDRESSES>(buffer.data());
-                res = fnGetAdaptersAddresses(AF_INET, flags, nullptr, addrs, &bufLen);
-            }
-            if (res == NO_ERROR) {
-                PIP_ADAPTER_ADDRESSES matched = nullptr;
-                for (PIP_ADAPTER_ADDRESSES cur = addrs; cur; cur = cur->Next) {
-                    if (cur->OperStatus != IfOperStatusUp)
-                        continue;
-                    if (bestIfIndex != 0 && cur->IfIndex == bestIfIndex) {
-                        matched = cur;
-                        break;
-                    }
-                    if (!matched && cur->IfType != IF_TYPE_SOFTWARE_LOOPBACK)
-                        matched = cur;
-                }
-                if (matched) {
-                    const QString friendly = QString::fromWCharArray(matched->FriendlyName);
-                    const QString desc = QString::fromWCharArray(matched->Description);
-                    const bool looksWireless = matched->IfType == IF_TYPE_IEEE80211
-                        || friendly.contains(QStringLiteral("wi-fi"), Qt::CaseInsensitive)
-                        || friendly.contains(QStringLiteral("wifi"), Qt::CaseInsensitive)
-                        || desc.contains(QStringLiteral("wireless"), Qt::CaseInsensitive)
-                        || desc.contains(QStringLiteral("wi-fi"), Qt::CaseInsensitive);
-                    probe.isWifi = looksWireless;
-                    probe.isWired = !looksWireless;
-                    if (matched->TransmitLinkSpeed > 0 && matched->TransmitLinkSpeed < ~0ULL)
-                        probe.linkSpeedMbps = static_cast<int>(matched->TransmitLinkSpeed / 1000000ULL);
-                    const QString kind = probe.isWifi ? QStringLiteral("Wi-Fi") : QStringLiteral("Ethernet");
-                    if (probe.linkSpeedMbps >= 1000) {
-                        const double gbps = probe.linkSpeedMbps / 1000.0;
-                        probe.adapterLabel = QStringLiteral("%1 (%2 Gbps)").arg(kind).arg(gbps, 0, 'f', gbps == qRound(gbps) ? 0 : 1);
-                    } else if (probe.linkSpeedMbps > 0) {
-                        probe.adapterLabel = QStringLiteral("%1 (%2 Mbps)").arg(kind).arg(probe.linkSpeedMbps);
-                    } else {
-                        probe.adapterLabel = kind;
-                    }
-                }
-            }
-        }
-        FreeLibrary(iphlp);
-    }
-#endif
-    return probe;
+    auto_optimize_running = false;
+    auto_optimize_probe.clear();
+    emit autoOptimizeRunningChanged();
+    if (cancelled)
+        emit autoOptimizeCancelled();
 }
 
-} // namespace
-
-QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
+AutoOptimizeProbeRequest QmlBackend::buildAutoOptimizeRequest(int hostIndex) const
 {
-    const AutoCpuProbe cpu = detectCpuInfo();
-    const QString gpu = window ? window->gpuName().trimmed() : QString();
-    const bool isNvidia = window ? window->nvidiaCard() : gpu.contains(QStringLiteral("nvidia"), Qt::CaseInsensitive);
-    const bool isAmd = window ? window->amdCard() : gpu.contains(QStringLiteral("amd"), Qt::CaseInsensitive);
-    const bool isDedicatedGpu = isNvidia || isAmd;
-
+    AutoOptimizeProbeRequest request;
     QScreen *scr = (window && window->screen()) ? window->screen() : QGuiApplication::primaryScreen();
-    QSize screenPx(1920, 1080);
     if (scr) {
         const qreal dpr = scr->devicePixelRatio();
-        screenPx = QSize(qRound(scr->size().width() * dpr), qRound(scr->size().height() * dpr));
+        request.screenPx = QSize(qRound(scr->size().width() * dpr), qRound(scr->size().height() * dpr));
     }
-    const int refreshHz = window && window->displayRefreshRate() >= 30.0
+    request.refreshHz = window && window->displayRefreshRate() >= 30.0
         ? qRound(window->displayRefreshRate())
         : (scr && scr->refreshRate() >= 30.0 ? qRound(scr->refreshRate()) : 60);
+    request.gpuNameHint = window ? window->gpuName().trimmed() : QString();
+    request.runtimeVulkan = window && window->runtimeRendererBackend() == static_cast<int>(RenderBackend::Vulkan);
 
     DisplayServer server = displayServerAt(hostIndex >= 0 ? hostIndex : 0);
-    const bool isRemoteTarget = server.valid && !server.discovered && !server.duid.isEmpty();
-    const QString hostAddr = server.valid ? server.GetHostAddr() : QString();
-    const bool targetPs5 = server.valid ? server.IsPS5() : true;
-    const AutoNetworkProbe net = detectActiveLinkType(isRemoteTarget ? QString() : hostAddr, isRemoteTarget);
+    request.forceRemote = server.valid && !server.discovered && !server.duid.isEmpty();
+    request.hostAddr = server.valid ? server.GetHostAddr() : QString();
+    request.targetPs5 = server.valid ? server.IsPS5() : true;
+    return request;
+}
 
-    // 1. Hardware decoder & zero-copy
-    const QStringList decoders = settings_qml->availableDecoders();
-    QString chosenDecoder;
-#if defined(Q_OS_WINDOWS)
-    const bool hasAnyHwDecoder = decoders.contains(QStringLiteral("vulkan"))
-        || decoders.contains(QStringLiteral("d3d11va"))
-        || decoders.contains(QStringLiteral("cuda"))
-        || decoders.contains(QStringLiteral("dxva2"));
-    if (hasAnyHwDecoder)
-        chosenDecoder = QStringLiteral("auto");
-#elif defined(Q_OS_MACOS)
-    const QStringList preferredDecoders = { QStringLiteral("videotoolbox"), QStringLiteral("vulkan") };
-    for (const QString &cand : preferredDecoders) {
-        if (decoders.contains(cand)) {
-            chosenDecoder = cand;
-            break;
+void QmlBackend::startAutoOptimize(int hostIndex)
+{
+    if (auto_optimize_running)
+        return;
+
+    auto_optimize_running = true;
+    auto_optimize_cancel.store(false, std::memory_order_relaxed);
+    auto_optimize_host_index = hostIndex;
+    emit autoOptimizeRunningChanged();
+    emit autoOptimizeProgress(QStringLiteral("Starting capability tests"), 2);
+
+    const AutoOptimizeProbeRequest request = buildAutoOptimizeRequest(hostIndex);
+    auto_optimize_probe = QSharedPointer<AutoOptimizeProbeResult>::create();
+    QPointer<QmlBackend> self(this);
+    auto probe = auto_optimize_probe;
+
+    std::atomic<bool> *cancelFlag = &auto_optimize_cancel;
+    auto_optimize_future = QtConcurrent::run([self, probe, request, cancelFlag]() {
+        AutoOptimizeProgressFn progress = [self](const QString &step, int percent) {
+            if (!self)
+                return;
+            QMetaObject::invokeMethod(self, [self, step, percent]() {
+                if (self)
+                    emit self->autoOptimizeProgress(step, percent);
+            }, Qt::QueuedConnection);
+        };
+        *probe = runAutoOptimizeProbes(request, progress, cancelFlag);
+    });
+
+    disconnect(&auto_optimize_watcher, nullptr, this, nullptr);
+    connect(&auto_optimize_watcher, &QFutureWatcher<void>::finished, this, [this]() {
+        const bool cancelled = auto_optimize_cancel.load(std::memory_order_relaxed)
+            || (auto_optimize_probe && auto_optimize_probe->cancelled);
+        if (cancelled || !auto_optimize_probe) {
+            finishAutoOptimizeRun(true);
+            return;
         }
-    }
-#else
-    const bool hasAnyHwDecoder = decoders.contains(QStringLiteral("vulkan"))
-        || decoders.contains(QStringLiteral("vaapi"))
-        || decoders.contains(QStringLiteral("vdpau"));
-    if (hasAnyHwDecoder)
-        chosenDecoder = QStringLiteral("auto");
-#endif
+        emit autoOptimizeProgress(QStringLiteral("Applying measured settings"), 98);
+        const QVariantMap result = applyAutoOptimizeFromProbe(auto_optimize_host_index, *auto_optimize_probe);
+        finishAutoOptimizeRun(false);
+        emit autoOptimizeFinished(result);
+    });
+    auto_optimize_watcher.setFuture(auto_optimize_future);
+}
+
+QVariantMap QmlBackend::applyAutoOptimizeFromProbe(int hostIndex, const AutoOptimizeProbeResult &probe)
+{
+    const AutoOptimizeProbeRequest request = buildAutoOptimizeRequest(hostIndex);
+    const QString gpu = !probe.gpuName.isEmpty() ? probe.gpuName
+        : (window ? window->gpuName().trimmed() : QString());
+    const bool isNvidia = probe.nvidia || (window && window->nvidiaCard())
+        || gpu.contains(QStringLiteral("nvidia"), Qt::CaseInsensitive);
+    const bool isAmd = probe.amd || (window && window->amdCard())
+        || gpu.contains(QStringLiteral("amd"), Qt::CaseInsensitive);
+    const bool isDedicatedGpu = probe.dedicatedGpu || isNvidia || isAmd;
+    const QSize screenPx = request.screenPx;
+    const int refreshHz = request.refreshHz;
+    const bool targetPs5 = request.targetPs5;
+
+    const QString chosenDecoder = probe.hasHwDecoder ? QStringLiteral("auto") : QStringLiteral("none");
     settings_qml->setDecoder(chosenDecoder);
-    const bool useZeroCopy = !chosenDecoder.isEmpty();
+    const bool useZeroCopy = probe.hasHwDecoder;
     settings_qml->setUseZeroCopy(useZeroCopy);
 
-    // 2. Renderer & low-latency presentation
     const int prevBackend = settings_qml->rendererBackend();
     const bool prevDirectMap = settings_qml->directFrameMapping();
     const int targetBackend = static_cast<int>(RenderBackend::Vulkan);
@@ -3225,27 +3150,50 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
     settings_qml->setVulkanDeferredSwap(true);
     settings_qml->setVSyncEnabled(true);
 
-    // 3. Stream quality profiles (PS5 & PS4, Local & Remote)
-    const bool weakCpuAndNoHw = !useZeroCopy && cpu.threads < 4;
-    // PS5 Remote Play's H.265 encoder/packetizer exhibits periodic 33-50 ms gaps,
-    // paired bursts, and multi-second stalls when pushed to 70 Mbps even on 1 Gbps LAN.
-    // 35 Mbps is near-lossless for 1080p60 H.265 while keeping frame pacing smooth.
-    const int localBitratePs5 = net.isWifi ? 30000 : ((net.linkSpeedMbps > 0 && net.linkSpeedMbps < 200) ? 30000 : 35000);
-    const int remoteBitratePs5 = weakCpuAndNoHw ? 12000 : (net.isWifi ? 15000 : 20000);
-    const int localBitratePs4 = net.isWifi ? 25000 : 35000;
-    const int remoteBitratePs4 = net.isWifi ? 10000 : 15000;
+    const bool weakDecodePath = !useZeroCopy && !probe.cpuFastEnough;
+    const bool poorLink = probe.pingAttempted && (!probe.pingReachable
+        || probe.pingLossPercent >= 5.0
+        || probe.pingMedianMs >= 30.0
+        || probe.pingJitterMs >= 12.0);
+    const bool fairLink = probe.pingAttempted && probe.pingReachable
+        && (probe.pingLossPercent >= 2.0 || probe.pingMedianMs >= 12.0 || probe.pingJitterMs >= 5.0);
+    const bool slowAdapter = probe.linkSpeedMbps > 0 && probe.linkSpeedMbps < 200;
 
-    settings_qml->setResolutionLocalPS5(weakCpuAndNoHw ? CHIAKI_VIDEO_RESOLUTION_PRESET_720p : CHIAKI_VIDEO_RESOLUTION_PRESET_1080p);
+    int localBitratePs5 = 35000;
+    int remoteBitratePs5 = 20000;
+    int localBitratePs4 = 35000;
+    int remoteBitratePs4 = 15000;
+    if (poorLink) {
+        localBitratePs5 = 18000;
+        remoteBitratePs5 = 12000;
+        localBitratePs4 = 15000;
+        remoteBitratePs4 = 10000;
+    } else if (fairLink || probe.isWifi || slowAdapter) {
+        localBitratePs5 = 28000;
+        remoteBitratePs5 = 15000;
+        localBitratePs4 = 25000;
+        remoteBitratePs4 = 12000;
+    }
+    if (weakDecodePath) {
+        remoteBitratePs5 = qMin(remoteBitratePs5, 12000);
+        localBitratePs5 = qMin(localBitratePs5, 25000);
+    }
+    if (probe.linkSpeedMbps > 0 && probe.linkSpeedMbps < 50) {
+        localBitratePs5 = qMin(localBitratePs5, 12000);
+        localBitratePs4 = qMin(localBitratePs4, 10000);
+    }
+
+    settings_qml->setResolutionLocalPS5(weakDecodePath ? CHIAKI_VIDEO_RESOLUTION_PRESET_720p : CHIAKI_VIDEO_RESOLUTION_PRESET_1080p);
     settings_qml->setFpsLocalPS5(CHIAKI_VIDEO_FPS_PRESET_60);
     settings_qml->setCodecLocalPS5(CHIAKI_CODEC_H265);
     settings_qml->setBitrateLocalPS5(localBitratePs5);
 
-    settings_qml->setResolutionRemotePS5(weakCpuAndNoHw ? CHIAKI_VIDEO_RESOLUTION_PRESET_720p : CHIAKI_VIDEO_RESOLUTION_PRESET_1080p);
+    settings_qml->setResolutionRemotePS5(weakDecodePath ? CHIAKI_VIDEO_RESOLUTION_PRESET_720p : CHIAKI_VIDEO_RESOLUTION_PRESET_1080p);
     settings_qml->setFpsRemotePS5(CHIAKI_VIDEO_FPS_PRESET_60);
     settings_qml->setCodecRemotePS5(CHIAKI_CODEC_H265);
     settings_qml->setBitrateRemotePS5(remoteBitratePs5);
 
-    settings_qml->setResolutionLocalPS4(weakCpuAndNoHw ? CHIAKI_VIDEO_RESOLUTION_PRESET_720p : CHIAKI_VIDEO_RESOLUTION_PRESET_1080p);
+    settings_qml->setResolutionLocalPS4(weakDecodePath ? CHIAKI_VIDEO_RESOLUTION_PRESET_720p : CHIAKI_VIDEO_RESOLUTION_PRESET_1080p);
     settings_qml->setFpsLocalPS4(CHIAKI_VIDEO_FPS_PRESET_60);
     settings_qml->setBitrateLocalPS4(localBitratePs4);
 
@@ -3253,28 +3201,49 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
     settings_qml->setFpsRemotePS4(CHIAKI_VIDEO_FPS_PRESET_60);
     settings_qml->setBitrateRemotePS4(remoteBitratePs4);
 
-    // 4. Upscaler, chroma/downscale reconstruction & target matching GPU + display
     settings_qml->setUpscaleTarget(static_cast<int>(UpscaleTarget::Auto));
-    settings_qml->setChromaReconstructionEnabled(isDedicatedGpu);
-    settings_qml->setSsimDownscalerEnabled(isDedicatedGpu);
+    const bool gpuFast = probe.gpuScaleOk && probe.gpuScaleMs <= 4.0;
+    const bool gpuOk = probe.gpuScaleOk && probe.gpuScaleMs <= 8.0;
+    const bool needsUpscale = screenPx.height() > 1080;
+    settings_qml->setChromaReconstructionEnabled(isDedicatedGpu && gpuOk);
+    settings_qml->setSsimDownscalerEnabled(isDedicatedGpu && gpuOk);
+
     QString upscalerName;
     int casStrength = 0;
-    if (isDedicatedGpu && screenPx.height() > 1080) {
-        settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::FSRCNNX16));
-        casStrength = 30;
+    if (needsUpscale && probe.rtxVsrAvailable && (gpuOk || !probe.gpuScaleOk)) {
+        settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::RtxVsr));
+        casStrength = 20;
         settings_qml->setCasSharpness(casStrength);
         settings_qml->setVideoPreset(static_cast<int>(PlaceboPreset::Custom));
         if (window)
             window->setVideoPreset(QmlMainWindow::VideoPreset::Custom);
-        upscalerName = QStringLiteral("FSRCNNX 16 + CfL + SSim + CAS 30%");
-    } else if (isNvidia) {
+        upscalerName = QStringLiteral("RTX VSR + CAS 20%");
+    } else if (needsUpscale && gpuFast && isDedicatedGpu) {
+        if (isNvidia) {
+            settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::FSRCNNX16));
+            casStrength = 30;
+            upscalerName = QStringLiteral("FSRCNNX 16 + CfL + SSim + CAS 30%");
+        } else if (isAmd) {
+            settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::FSR));
+            casStrength = 25;
+            upscalerName = QStringLiteral("FSR + CfL + SSim + CAS 25%");
+        } else {
+            settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::FSRCNNX8));
+            casStrength = 20;
+            upscalerName = QStringLiteral("FSRCNNX 8 + CfL + SSim + CAS 20%");
+        }
+        settings_qml->setCasSharpness(casStrength);
+        settings_qml->setVideoPreset(static_cast<int>(PlaceboPreset::Custom));
+        if (window)
+            window->setVideoPreset(QmlMainWindow::VideoPreset::Custom);
+    } else if (gpuOk && isNvidia) {
         settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::NIS));
         settings_qml->setCasSharpness(0);
         settings_qml->setVideoPreset(static_cast<int>(PlaceboPreset::Custom));
         if (window)
             window->setVideoPreset(QmlMainWindow::VideoPreset::Custom);
         upscalerName = QStringLiteral("NIS + CfL + SSim");
-    } else if (isAmd) {
+    } else if (gpuOk && isAmd) {
         settings_qml->setPlaceboUpscaler(static_cast<int>(PlaceboUpscaler::FSR));
         casStrength = 25;
         settings_qml->setCasSharpness(casStrength);
@@ -3291,8 +3260,8 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
         upscalerName = QStringLiteral("Native");
     }
 
-    // 5. Audio buffer & window ergonomics
-    const int audioBuf = (net.isRemote || net.isWifi) ? 13440 : 9600;
+    const bool jitteryAudio = probe.isRemote || probe.isWifi || probe.pingJitterMs >= 4.0 || poorLink;
+    const int audioBuf = jitteryAudio ? 13440 : 9600;
     settings_qml->setAudioBufferSize(audioBuf);
     settings_qml->setWindowType(static_cast<int>(WindowType::Fullscreen));
     settings_qml->setFullscreenDoubleClick(true);
@@ -3303,38 +3272,61 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
     const bool restartRecommended = (window && window->runtimeRendererBackend() != targetBackend)
         || (prevBackend != targetBackend) || (prevDirectMap != targetDirectMap);
 
-    const int activeBitrateMbps = (targetPs5 ? (net.isRemote ? remoteBitratePs5 : localBitratePs5)
-                                             : (net.isRemote ? remoteBitratePs4 : localBitratePs4)) / 1000;
-    const QString resLabel = weakCpuAndNoHw ? QStringLiteral("720p") : QStringLiteral("1080p");
+    const int activeBitrateMbps = (targetPs5 ? (probe.isRemote ? remoteBitratePs5 : localBitratePs5)
+                                             : (probe.isRemote ? remoteBitratePs4 : localBitratePs4)) / 1000;
+    const QString resLabel = weakDecodePath ? QStringLiteral("720p") : QStringLiteral("1080p");
     const QString codecLabel = targetPs5 ? QStringLiteral("H.265") : QStringLiteral("H.264");
-    const QString cpuText = QStringLiteral("%1 (%2 threads)").arg(cpu.name).arg(cpu.threads);
+    const QString cpuText = QStringLiteral("%1 · convert %2 ms")
+        .arg(probe.cpuName)
+        .arg(probe.cpuConvertMs, 0, 'f', 1);
     const QString gpuText = gpu.isEmpty() ? QStringLiteral("System GPU") : gpu;
     const QString displayText = QStringLiteral("%1×%2 @ %3 Hz").arg(screenPx.width()).arg(screenPx.height()).arg(refreshHz);
-    const QString networkText = net.isRemote
-        ? QStringLiteral("%1 · PSN Remote").arg(net.adapterLabel)
-        : QStringLiteral("%1 · LAN Direct").arg(net.adapterLabel);
+
+    QString pingText = probe.pingDetail;
+    if (pingText.isEmpty())
+        pingText = QStringLiteral("not measured");
+    const QString networkText = probe.isRemote
+        ? QStringLiteral("%1 · PSN · %2").arg(probe.adapterLabel, pingText)
+        : QStringLiteral("%1 · LAN · %2").arg(probe.adapterLabel, pingText);
+
+    QStringList decoderBits;
+    for (const AutoOptimizeDecoderResult &decoder : probe.decoders) {
+        decoderBits.append(QStringLiteral("%1 %2")
+            .arg(decoder.name.toUpper(), decoder.ok ? QStringLiteral("OK") : QStringLiteral("FAIL")));
+    }
+    const QString decoderTestText = decoderBits.isEmpty()
+        ? QStringLiteral("no decoder probes")
+        : decoderBits.join(QStringLiteral(" · "));
+    const QString gpuTestText = QStringLiteral("%1 · RTX VSR %2")
+        .arg(probe.gpuDetail.isEmpty() ? QStringLiteral("GPU scale not measured") : probe.gpuDetail,
+             probe.rtxVsrAvailable ? QStringLiteral("available") : QStringLiteral("unavailable"));
+
     const QString consoleText = targetPs5 ? QStringLiteral("PlayStation 5") : QStringLiteral("PlayStation 4");
     const QString streamProfileText = QStringLiteral("%1 · 60 FPS · %2 · %3 Mbps").arg(resLabel, codecLabel).arg(activeBitrateMbps);
     const QString upscalerText = QStringLiteral("%1 → Auto (%2×%3)").arg(upscalerName).arg(screenPx.width()).arg(screenPx.height());
-    const QString decoderLabel = chosenDecoder.isEmpty()
+    const QString decoderLabel = chosenDecoder == QLatin1String("none")
         ? QStringLiteral("SW Decode")
-        : (chosenDecoder == QLatin1String("auto") ? QStringLiteral("AUTO (Vulkan / D3D11VA)") : chosenDecoder.toUpper());
-    const QString pipelineText = QStringLiteral("Vulkan · VSync ON · %1 · Zero-Copy · Direct Map")
-        .arg(decoderLabel);
+        : (upscalerName.startsWith(QStringLiteral("RTX VSR"))
+            ? QStringLiteral("AUTO (D3D11VA)")
+            : QStringLiteral("AUTO (%1)").arg(probe.bestHwDecoder.toUpper()));
+    const QString pipelineText = QStringLiteral("Vulkan · VSync ON · %1 · %2 · Direct Map")
+        .arg(decoderLabel, useZeroCopy ? QStringLiteral("Zero-Copy") : QStringLiteral("CPU upload"));
     const QString audioWindowText = QStringLiteral("Audio %1 · Fullscreen · Auto-Hide Cursor").arg(audioBuf);
 
     QString summaryText = QStringLiteral(
-        "Detected Hardware & Link\n"
+        "Measured Hardware & Link\n"
         "• CPU: %1\n"
         "• GPU: %2\n"
         "• Display: %3\n"
-        "• Network: %4 (%5)\n\n"
-        "Applied Optimal Settings\n"
-        "• Stream: %6\n"
-        "• Upscaler: %7\n"
-        "• Pipeline: %8\n"
-        "• Window & Audio: %9")
-        .arg(cpuText, gpuText, displayText, networkText, consoleText,
+        "• Network: %4\n"
+        "• Decoders: %5\n"
+        "• GPU test: %6\n\n"
+        "Applied Settings From Tests\n"
+        "• Stream: %7\n"
+        "• Upscaler: %8\n"
+        "• Pipeline: %9\n"
+        "• Window & Audio: %10")
+        .arg(cpuText, gpuText, displayText, networkText, decoderTestText, gpuTestText,
              streamProfileText, upscalerText, pipelineText, audioWindowText);
     if (restartRecommended)
         summaryText += QStringLiteral("\n\nRestart Chiaki-pd to activate the Vulkan / Direct Mapping change.");
@@ -3349,8 +3341,10 @@ QVariantMap QmlBackend::applyAutoOptimize(int hostIndex)
     out.insert(QStringLiteral("upscalerText"), upscalerText);
     out.insert(QStringLiteral("pipelineText"), pipelineText);
     out.insert(QStringLiteral("audioWindowText"), audioWindowText);
-    out.insert(QStringLiteral("isRemote"), net.isRemote);
-    out.insert(QStringLiteral("isWifi"), net.isWifi);
+    out.insert(QStringLiteral("decoderTestText"), decoderTestText);
+    out.insert(QStringLiteral("gpuTestText"), gpuTestText);
+    out.insert(QStringLiteral("isRemote"), probe.isRemote);
+    out.insert(QStringLiteral("isWifi"), probe.isWifi);
     out.insert(QStringLiteral("isDedicatedGpu"), isDedicatedGpu);
     out.insert(QStringLiteral("restartRecommended"), restartRecommended);
     out.insert(QStringLiteral("summaryText"), summaryText);
