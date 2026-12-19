@@ -970,9 +970,8 @@ Pane {
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
-                                                const res = Chiaki.applyAutoOptimize(hostsView.currentIndex);
-                                                if (res && typeof root.showAutoOptimizeDialog === "function")
-                                                    root.showAutoOptimizeDialog(res, consolePane);
+                                                if (typeof root.beginAutoOptimize === "function")
+                                                    root.beginAutoOptimize(hostsView.currentIndex, consolePane);
                                             }
                                         }
                                     }

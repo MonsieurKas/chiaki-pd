@@ -7,7 +7,7 @@ if(APPLE)
 	enable_language(OBJCXX)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Concurrent Svg Qml Quick Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Concurrent Network Svg Qml Quick Widgets)
 if(Qt6_VERSION VERSION_GREATER_EQUAL "6.10.0")
 	find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
 endif()
@@ -48,6 +48,8 @@ set(SOURCE_FILES
 	src/qmlmainwindow.cpp
 	include/qmlbackend.h
 	src/qmlbackend.cpp
+	include/autooptimizetest.h
+	src/autooptimizetest.cpp
 	include/qmlcontroller.h
 	src/qmlcontroller.cpp
 	include/qmlsettings.h
@@ -110,7 +112,7 @@ if(CHIAKI_ENABLE_CLI)
 	target_link_libraries(chiaki chiaki-cli-lib)
 endif()
 
-target_link_libraries(chiaki Qt::Core Qt::Gui Qt::GuiPrivate Qt::Concurrent Qt::Svg Qt::Qml Qt::Quick Qt::Widgets)
+target_link_libraries(chiaki Qt::Core Qt::Gui Qt::GuiPrivate Qt::Concurrent Qt::Network Qt::Svg Qt::Qml Qt::Quick Qt::Widgets)
 if (${Qt6DBus_FOUND} AND NOT WIN32)
 	target_link_libraries(chiaki Qt::DBus)
 if (NOT APPLE)
@@ -145,7 +147,7 @@ if(NOT CHIAKI_ENABLE_FFMPEG_DECODER)
 	message(FATAL_ERROR "Chiaki GUI requires CHIAKI_ENABLE_FFMPEG_DECODER=ON")
 endif()
 if(WIN32)
-	target_link_libraries(chiaki d3d11 dxgi uuid winmm)
+	target_link_libraries(chiaki d3d11 dxgi uuid winmm iphlpapi ws2_32)
 endif()
 if(APPLE)
 	target_link_libraries(chiaki "-framework AVFoundation" "-framework IOKit")
@@ -169,6 +171,26 @@ if(CHIAKI_ENABLE_TESTS)
 	target_link_libraries(chiaki-upscale-bench PkgConfig::LIBPLACEBO placebo-libav-impl FFMPEG::avcodec FFMPEG::avutil Qt::Core Qt::Gui)
 	if(WIN32)
 		target_link_libraries(chiaki-upscale-bench d3d11 dxgi uuid)
+	endif()
+
+	set(AUTO_OPTIMIZE_PROBE_SOURCES
+		../test/auto_optimize_probe.cpp
+		include/autooptimizetest.h
+		src/autooptimizetest.cpp
+	)
+	if(WIN32)
+		list(APPEND AUTO_OPTIMIZE_PROBE_SOURCES
+			include/rtxvsrprocessor.h
+			src/rtxvsrprocessor.cpp
+			include/d3d11vkinterop.h
+			src/d3d11vkinterop.cpp
+		)
+	endif()
+	add_executable(chiaki-auto-optimize-probe ${AUTO_OPTIMIZE_PROBE_SOURCES})
+	target_include_directories(chiaki-auto-optimize-probe PRIVATE include)
+	target_link_libraries(chiaki-auto-optimize-probe PkgConfig::LIBPLACEBO placebo-libav-impl FFMPEG::avcodec FFMPEG::avutil Qt::Core Qt::Gui Qt::Network)
+	if(WIN32)
+		target_link_libraries(chiaki-auto-optimize-probe d3d11 dxgi uuid iphlpapi ws2_32)
 	endif()
 endif()
 

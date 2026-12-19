@@ -12,6 +12,9 @@ FocusScope {
     property var optimizeResult: ({})
     property Item restoreFocusItem: null
     property bool isOpen: false
+    property bool testing: false
+    property string testStatus: ""
+    property int testPercent: 0
 
     anchors.fill: parent
     z: 9999
@@ -29,12 +32,19 @@ FocusScope {
 
     function open() {
         isOpen = true;
-        autoDoneBtn.forceActiveFocus(Qt.TabFocusReason);
+        if (!testing)
+            autoDoneBtn.forceActiveFocus(Qt.TabFocusReason);
+        else
+            autoCancelBtn.forceActiveFocus(Qt.TabFocusReason);
     }
 
     function close() {
         if (!isOpen)
             return;
+        if (testing) {
+            Chiaki.cancelAutoOptimize();
+            testing = false;
+        }
         isOpen = false;
         if (restoreFocusItem)
             restoreFocusItem.forceActiveFocus(Qt.TabFocusReason);
@@ -48,7 +58,10 @@ FocusScope {
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.AllButtons
-            onClicked: autoOptimizeDialog.close()
+            onClicked: {
+                if (!autoOptimizeDialog.testing)
+                    autoOptimizeDialog.close();
+            }
             onWheel: (wheel) => { wheel.accepted = true; }
         }
     }
@@ -64,7 +77,6 @@ FocusScope {
         border.width: 1
         border.color: "#2CFFFFFF"
 
-        // Prevent clicks/hover/scroll inside the card from passing through to the backdrop
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
@@ -115,7 +127,9 @@ FocusScope {
                 Label {
                     id: autoBadgeLbl
                     anchors.centerIn: parent
-                    text: qsTr("✦ HARDWARE & NETWORK AUTO-TUNE")
+                    text: autoOptimizeDialog.testing
+                          ? qsTr("✦ MEASURING THIS PC AND LINK")
+                          : qsTr("✦ HARDWARE & NETWORK AUTO-TUNE")
                     font.pixelSize: 10
                     font.bold: true
                     font.letterSpacing: 1.2
@@ -125,13 +139,62 @@ FocusScope {
 
             Label {
                 Layout.alignment: Qt.AlignHCenter
-                text: qsTr("Optimal Profile Applied")
+                text: autoOptimizeDialog.testing
+                      ? qsTr("Running Capability Tests")
+                      : qsTr("Measured Profile Applied")
                 font.pixelSize: 21
                 font.bold: true
                 color: "#F8FAFC"
             }
 
+            ColumnLayout {
+                visible: autoOptimizeDialog.testing
+                Layout.fillWidth: true
+                spacing: 10
+
+                Label {
+                    Layout.fillWidth: true
+                    text: autoOptimizeDialog.testStatus || qsTr("Testing decoder, GPU, CPU, and network")
+                    font.pixelSize: 13
+                    color: "#CBD5E1"
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 10
+                    radius: 5
+                    color: "#14FFFFFF"
+
+                    Rectangle {
+                        width: Math.max(8, parent.width * Math.min(1, autoOptimizeDialog.testPercent / 100))
+                        height: parent.height
+                        radius: 5
+                        color: "#38BDF8"
+                    }
+                }
+
+                Label {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: qsTr("%1%").arg(autoOptimizeDialog.testPercent)
+                    font.pixelSize: 11
+                    font.bold: true
+                    color: "#7DD3FC"
+                }
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Auto opens each hardware decoder, times GPU 1080p→1440p scaling, checks RTX VSR, measures CPU conversion, and pings the active path before applying settings.")
+                    font.pixelSize: 12
+                    color: "#94A3B8"
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                }
+            }
+
             GridLayout {
+                visible: !autoOptimizeDialog.testing
                 Layout.fillWidth: true
                 columns: 2
                 columnSpacing: 10
@@ -147,7 +210,7 @@ FocusScope {
 
                     Rectangle {
                         Layout.fillWidth: true
-                        implicitHeight: 54
+                        implicitHeight: 64
                         radius: 12
                         color: "#0CFFFFFF"
                         border.width: 1
@@ -176,6 +239,8 @@ FocusScope {
                                 font.pixelSize: 12
                                 font.bold: true
                                 color: "#E2E8F0"
+                                wrapMode: Text.WordWrap
+                                maximumLineCount: 2
                                 elide: Text.ElideRight
                             }
                         }
@@ -184,6 +249,7 @@ FocusScope {
             }
 
             Rectangle {
+                visible: !autoOptimizeDialog.testing
                 Layout.fillWidth: true
                 implicitHeight: appliedProfileCol.implicitHeight + 24
                 radius: 14
@@ -229,6 +295,20 @@ FocusScope {
                     }
                     Label {
                         Layout.fillWidth: true
+                        text: qsTr("Decoders:  %1").arg((autoOptimizeDialog.optimizeResult && autoOptimizeDialog.optimizeResult.decoderTestText) || "")
+                        font.pixelSize: 12
+                        color: "#CBD5E1"
+                        wrapMode: Text.WordWrap
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        text: qsTr("GPU test:  %1").arg((autoOptimizeDialog.optimizeResult && autoOptimizeDialog.optimizeResult.gpuTestText) || "")
+                        font.pixelSize: 12
+                        color: "#CBD5E1"
+                        wrapMode: Text.WordWrap
+                    }
+                    Label {
+                        Layout.fillWidth: true
                         text: qsTr("Audio & Window:  %1").arg((autoOptimizeDialog.optimizeResult && autoOptimizeDialog.optimizeResult.audioWindowText) || "")
                         font.pixelSize: 12
                         color: "#CBD5E1"
@@ -238,7 +318,7 @@ FocusScope {
             }
 
             Rectangle {
-                visible: Boolean(autoOptimizeDialog.optimizeResult && autoOptimizeDialog.optimizeResult.restartRecommended)
+                visible: !autoOptimizeDialog.testing && Boolean(autoOptimizeDialog.optimizeResult && autoOptimizeDialog.optimizeResult.restartRecommended)
                 Layout.fillWidth: true
                 implicitHeight: restartNoteLbl.implicitHeight + 16
                 radius: 10
@@ -268,7 +348,16 @@ FocusScope {
                 spacing: 12
 
                 C.Button {
-                    visible: Boolean(autoOptimizeDialog.optimizeResult && autoOptimizeDialog.optimizeResult.restartRecommended)
+                    id: autoCancelBtn
+                    visible: autoOptimizeDialog.testing
+                    Layout.preferredWidth: 148
+                    Layout.preferredHeight: 40
+                    text: qsTr("Cancel")
+                    onClicked: autoOptimizeDialog.close()
+                }
+
+                C.Button {
+                    visible: !autoOptimizeDialog.testing && Boolean(autoOptimizeDialog.optimizeResult && autoOptimizeDialog.optimizeResult.restartRecommended)
                     Layout.preferredWidth: 148
                     Layout.preferredHeight: 40
                     text: qsTr("Restart Now")
@@ -280,6 +369,7 @@ FocusScope {
 
                 C.Button {
                     id: autoDoneBtn
+                    visible: !autoOptimizeDialog.testing
                     Layout.preferredWidth: 148
                     Layout.preferredHeight: 40
                     primary: true

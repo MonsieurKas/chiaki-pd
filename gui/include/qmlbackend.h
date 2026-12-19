@@ -17,7 +17,10 @@
 #include <QUrl>
 #include <QFutureWatcher>
 #include <QFuture>
+#include <QSharedPointer>
 #include <QAtomicInteger>
+#include <atomic>
+#include "autooptimizetest.h"
 #ifdef CHIAKI_HAVE_WEBENGINE
 #include <QQuickWebEngineProfile>
 #include <QWebEngineUrlRequestInterceptor>
@@ -99,6 +102,7 @@ class QmlBackend : public QObject
     Q_PROPERTY(bool controllerMappingInProgress READ controllerMappingInProgress NOTIFY controllerMappingInProgressChanged)
     Q_PROPERTY(bool controllerMappingAltered READ controllerMappingAltered NOTIFY controllerMappingAlteredChanged)
     Q_PROPERTY(bool enableAnalogStickMapping READ enableAnalogStickMapping WRITE setEnableAnalogStickMapping NOTIFY enableAnalogStickMappingChanged)
+    Q_PROPERTY(bool autoOptimizeRunning READ autoOptimizeRunning NOTIFY autoOptimizeRunningChanged)
 
 public:
 
@@ -225,7 +229,9 @@ public:
     Q_INVOKABLE void controllerMappingButtonQuit();
     Q_INVOKABLE void controllerMappingApply();
     Q_INVOKABLE void autoRegister();
-    Q_INVOKABLE QVariantMap applyAutoOptimize(int hostIndex = -1);
+    Q_INVOKABLE void startAutoOptimize(int hostIndex = -1);
+    Q_INVOKABLE void cancelAutoOptimize();
+    bool autoOptimizeRunning() const;
 #if CHIAKI_GUI_ENABLE_STEAM_SHORTCUT
     Q_INVOKABLE void createSteamShortcut(QString shortcutName, QString launchOptions, const QJSValue &callback, QString steamDir);
 #endif
@@ -254,6 +260,10 @@ signals:
     void psnTokenChanged();
     void psnCredsExpired();
     void autoConnectChanged();
+    void autoOptimizeRunningChanged();
+    void autoOptimizeProgress(const QString &step, int percent);
+    void autoOptimizeFinished(const QVariantMap &result);
+    void autoOptimizeCancelled();
     void wakeupStartInitiated();
     void wakeupStartFailed();
     void windowTypeUpdated(WindowType type);
@@ -300,6 +310,9 @@ private:
     void updateStreamShortcut();
     QString getExecutable();
     void teardownSession();
+    AutoOptimizeProbeRequest buildAutoOptimizeRequest(int hostIndex) const;
+    QVariantMap applyAutoOptimizeFromProbe(int hostIndex, const AutoOptimizeProbeResult &probe);
+    void finishAutoOptimizeRun(bool cancelled);
 
     Settings *settings = {};
     QmlSettings *settings_qml = {};
@@ -332,6 +345,12 @@ private:
     bool updating_psn_hosts = false;
     QFutureWatcher<void> psn_hosts_watcher;
     QFuture<void> psn_hosts_future;
+    QFutureWatcher<void> auto_optimize_watcher;
+    QFuture<void> auto_optimize_future;
+    QSharedPointer<AutoOptimizeProbeResult> auto_optimize_probe;
+    std::atomic<bool> auto_optimize_cancel{false};
+    bool auto_optimize_running = false;
+    int auto_optimize_host_index = -1;
     bool disable_zero_copy = false;
     QMutex hw_transfer_state_mutex;
     QSet<int> logged_hw_transfer_formats;
