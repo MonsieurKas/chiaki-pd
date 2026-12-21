@@ -4,6 +4,15 @@ All notable changes to **Chiaki-pd** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.1.3] - 2026-12-21
+
+### Added
+- **Home-Screen User Profile Switcher:** Replaced the PlayStation Hub header title with a clickable user profile switcher under `USER PROFILES` so you can switch between separate PSN accounts and paired consoles in one click.
+- **Inline Add, Rename & Remove:** Add new profiles (with input validation), rename existing profiles inline (including setting a custom display label for `Default` without moving the base settings store), and remove non-default profiles with inline confirmation.
+
+### Fixed
+- **Profile Switching & Deletion Isolation:** Fixed `DeleteProfile` wiping the active profile's in-memory lists and leaking `hidden_hosts` into the deleted store, cleared stale `profiles` array entries on save, automatically switched to `Default` when deleting the active profile, cleared cached PSN hosts when switching between signed-in profiles, and fixed `emit hostsChanged()` ordering in `QmlBackend::profileChanged()`.
+
 ## [v1.1.2] - 2026-12-19
 
 ### Changed
