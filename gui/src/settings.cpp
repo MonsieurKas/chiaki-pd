@@ -966,8 +966,100 @@ QString Settings::GetCurrentProfile() const
 	return default_settings.value("settings/current_profile").toString();
 }
 
+QString Settings::GetDefaultProfileLabel() const
+{
+	return default_settings.value("settings/default_profile_name").toString().trimmed();
+}
+
+void Settings::SetDefaultProfileLabel(QString label)
+{
+	label = label.trimmed();
+	if(label.compare(QStringLiteral("default"), Qt::CaseInsensitive) == 0)
+		label.clear();
+	default_settings.setValue("settings/default_profile_name", label);
+	default_settings.sync();
+	emit ProfilesUpdated();
+}
+
+bool Settings::RenameProfile(QString old_name, QString new_name)
+{
+	old_name = old_name.trimmed();
+	new_name = new_name.trimmed();
+
+	if(new_name.length() > 32 || new_name.contains(QLatin1Char('/')) || new_name.contains(QLatin1Char('\\')))
+		return false;
+	if(new_name.compare(QStringLiteral("create new profile"), Qt::CaseInsensitive) == 0)
+		return false;
+
+	if(old_name.isEmpty())
+	{
+		if(!new_name.isEmpty() && new_name.compare(QStringLiteral("default"), Qt::CaseInsensitive) != 0)
+		{
+			for(const QString &existing : std::as_const(profiles))
+			{
+				if(existing.compare(new_name, Qt::CaseInsensitive) == 0)
+					return false;
+			}
+		}
+		SetDefaultProfileLabel(std::move(new_name));
+		return true;
+	}
+
+	if(new_name.isEmpty() || new_name.compare(QStringLiteral("default"), Qt::CaseInsensitive) == 0)
+		return false;
+
+	const QString default_label = GetDefaultProfileLabel();
+	if(!default_label.isEmpty() && default_label.compare(new_name, Qt::CaseInsensitive) == 0)
+		return false;
+
+	const int idx = profiles.indexOf(old_name);
+	if(idx < 0)
+		return false;
+
+	if(old_name == new_name)
+		return true;
+
+	for(int i = 0; i < profiles.size(); ++i)
+	{
+		if(i != idx && profiles[i].compare(new_name, Qt::CaseInsensitive) == 0)
+			return false;
+	}
+
+	const bool case_only = old_name.compare(new_name, Qt::CaseInsensitive) == 0;
+	if(!case_only)
+	{
+		QSettings old_store(QCoreApplication::organizationName(), QStringLiteral("%1-%2").arg(QCoreApplication::applicationName(), old_name));
+		QSettings new_store(QCoreApplication::organizationName(), QStringLiteral("%1-%2").arg(QCoreApplication::applicationName(), new_name));
+		old_store.setFallbacksEnabled(false);
+		new_store.setFallbacksEnabled(false);
+		new_store.clear();
+		const QStringList keys = old_store.allKeys();
+		for(const QString &k : keys)
+			new_store.setValue(k, old_store.value(k));
+		new_store.sync();
+		old_store.clear();
+		old_store.sync();
+	}
+
+	profiles[idx] = new_name;
+	SaveProfiles();
+	const bool was_current = GetCurrentProfile() == old_name;
+	if(was_current)
+		default_settings.setValue("settings/current_profile", new_name);
+	default_settings.sync();
+	emit ProfilesUpdated();
+	if(was_current)
+		emit CurrentProfileChanged();
+	return true;
+}
+
 void Settings::SetCurrentProfile(QString profile)
 {
+	profile = profile.trimmed();
+	if(profile == QStringLiteral("create new profile"))
+		return;
+	if(profile.compare(QStringLiteral("default"), Qt::CaseInsensitive) == 0)
+		profile.clear();
 	if(!profile.isEmpty() && !profiles.contains(profile))
 	{
 		profiles.append(profile);
@@ -2178,6 +2270,7 @@ void Settings::LoadProfiles()
 
 void Settings::SaveProfiles()
 {
+	default_settings.remove("profiles");
 	default_settings.beginWriteArray("profiles");
 	for(int i = 0; i<profiles.size(); i++)
 	{
@@ -2189,22 +2282,15 @@ void Settings::SaveProfiles()
 
 void Settings::DeleteProfile(QString profile)
 {
+	profile = profile.trimmed();
+	if(profile.isEmpty() || profile.compare(QStringLiteral("default"), Qt::CaseInsensitive) == 0 || profile == QStringLiteral("create new profile"))
+		return;
 	QSettings delete_profile(QCoreApplication::organizationName(), QStringLiteral("%1-%2").arg(QCoreApplication::applicationName(), profile));
-	registered_hosts.clear();
-	manual_hosts.clear();
-	controller_mappings.clear();
-	SaveRegisteredHosts(&delete_profile);
-	SaveHiddenHosts(&delete_profile);
-	SaveManualHosts(&delete_profile);
-	SaveControllerMappings(&delete_profile);
-	delete_profile.remove("settings");
-	profiles.removeOne(profile);
+	delete_profile.clear();
+	delete_profile.sync();
+	profiles.removeAll(profile);
 	SaveProfiles();
 	emit ProfilesUpdated();
-	LoadRegisteredHosts();
-	LoadHiddenHosts();
-	LoadManualHosts();
-	LoadControllerMappings();
 }
 
 void Settings::RebuildRegisteredHostIndexes()

@@ -141,6 +141,72 @@ Pane {
             : ChiakiWindow.VideoPreset.HighQuality;
     }
 
+    readonly property string activeProfileName: Chiaki.settings.currentProfile ? Chiaki.settings.currentProfile : ""
+    readonly property string defaultProfileDisplayLabel: Chiaki.settings.defaultProfileLabel && Chiaki.settings.defaultProfileLabel.length > 0
+        ? Chiaki.settings.defaultProfileLabel
+        : qsTr("Default")
+    readonly property string activeProfileLabel: activeProfileName.length > 0 ? activeProfileName : defaultProfileDisplayLabel
+    readonly property var userProfiles: {
+        const list = [];
+        const raw = Chiaki.settings.profiles || [];
+        for (let i = 0; i < raw.length; ++i) {
+            const p = raw[i];
+            if (p === "create new profile")
+                continue;
+            const isDefault = (p === "default");
+            list.push({
+                key: isDefault ? "" : p,
+                label: isDefault ? defaultProfileDisplayLabel : p,
+                isDefault: isDefault
+            });
+        }
+        return list;
+    }
+
+    function profileAvatarColor(name) {
+        if (!name || name.length === 0)
+            return "#0EA5E9";
+        const palette = ["#6366F1", "#10B981", "#F59E0B", "#EC4899", "#8B5CF6", "#14B8A6", "#3B82F6"];
+        let hash = 0;
+        for (let i = 0; i < name.length; ++i)
+            hash = ((hash << 5) - hash + name.charCodeAt(i)) | 0;
+        return palette[Math.abs(hash) % palette.length];
+    }
+
+    function profileInitial(label) {
+        if (!label || label.length === 0)
+            return "U";
+        return label.charAt(0).toUpperCase();
+    }
+
+    function validateProfileName(rawName, isEditing, editingKey) {
+        const name = (rawName || "").trim();
+        const editingDefault = Boolean(isEditing && editingKey === "");
+        if (editingDefault && (name.length === 0 || name.toLowerCase() === "default"))
+            return "";
+        if (name.length === 0)
+            return qsTr("Enter a profile name.");
+        if (name.length > 32)
+            return qsTr("Keep the name under 32 characters.");
+        if (name.indexOf("/") !== -1 || name.indexOf("\\") !== -1)
+            return qsTr("Name cannot contain / or \\.");
+        const lower = name.toLowerCase();
+        if (lower === "create new profile" || (!editingDefault && lower === "default"))
+            return qsTr("That name is reserved.");
+        if (!editingDefault && defaultProfileDisplayLabel.toLowerCase() === lower)
+            return qsTr("A profile with that name already exists.");
+        for (let i = 0; i < userProfiles.length; ++i) {
+            const entry = userProfiles[i];
+            if (entry.isDefault)
+                continue;
+            if (isEditing && !editingDefault && entry.key === editingKey)
+                continue;
+            if (entry.key.toLowerCase() === lower)
+                return qsTr("A profile with that name already exists.");
+        }
+        return "";
+    }
+
     function selectFirstVisibleHost() {
         for (let i = 0; i < hostsView.count; ++i) {
             if (Chiaki.hosts[i] && Chiaki.hosts[i].display) {
@@ -148,6 +214,7 @@ Pane {
                 return;
             }
         }
+        hostsView.currentIndex = -1;
     }
 
     function stepVisibleHost(delta) {
@@ -598,18 +665,81 @@ Pane {
                         spacing: 3
 
                         Label {
-                            text: qsTr("REMOTE PLAY ENGINE")
+                            text: qsTr("USER PROFILES")
                             font.pixelSize: 10
                             font.bold: true
                             font.letterSpacing: 1.8
                             color: "#38BDF8"
                         }
 
-                        Label {
-                            text: qsTr("PlayStation Hub")
-                            font.pixelSize: 26
-                            font.bold: true
-                            color: "#F8FAFC"
+                        Rectangle {
+                            id: profileHeaderTrigger
+                            radius: 14
+                            implicitHeight: 38
+                            implicitWidth: Math.min(profileHeaderRow.implicitWidth + 18, 360)
+                            color: profileSwitcherPopup.opened ? "#220EA5E9" : (profileHeaderMouse.containsMouse ? "#14FFFFFF" : "transparent")
+                            border.width: 1
+                            border.color: profileSwitcherPopup.opened ? "#6638BDF8" : (profileHeaderMouse.containsMouse ? "#28FFFFFF" : "transparent")
+
+                            RowLayout {
+                                id: profileHeaderRow
+                                anchors {
+                                    left: parent.left
+                                    right: parent.right
+                                    verticalCenter: parent.verticalCenter
+                                    leftMargin: 6
+                                    rightMargin: 12
+                                }
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.preferredWidth: 28
+                                    Layout.preferredHeight: 28
+                                    radius: 14
+                                    color: consolePane.profileAvatarColor(consolePane.activeProfileName)
+                                    border.width: 1
+                                    border.color: "#66FFFFFF"
+
+                                    Label {
+                                        anchors.centerIn: parent
+                                        text: consolePane.profileInitial(consolePane.activeProfileLabel)
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                        color: "#FFFFFF"
+                                    }
+                                }
+
+                                Label {
+                                    Layout.fillWidth: true
+                                    Layout.maximumWidth: 280
+                                    text: consolePane.activeProfileLabel
+                                    font.pixelSize: 22
+                                    font.bold: true
+                                    color: "#F8FAFC"
+                                    elide: Text.ElideRight
+                                }
+
+                                Label {
+                                    text: "▾"
+                                    font.pixelSize: 14
+                                    color: profileSwitcherPopup.opened ? "#7DD3FC" : "#94A3B8"
+                                    rotation: profileSwitcherPopup.opened ? 180 : 0
+                                    Behavior on rotation { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                                }
+                            }
+
+                            MouseArea {
+                                id: profileHeaderMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (profileSwitcherPopup.opened)
+                                        profileSwitcherPopup.close();
+                                    else
+                                        profileSwitcherPopup.openBelowTrigger();
+                                }
+                            }
                         }
                     }
 
@@ -2270,6 +2400,698 @@ Pane {
                     Layout.preferredHeight: 40
                     text: qsTr("Cancel")
                     onClicked: removeConsoleDialog.close()
+                }
+            }
+        }
+    }
+
+    Popup {
+        id: profileSwitcherPopup
+        property bool addingProfile: false
+        property bool hasPendingDelete: false
+        property string pendingDeleteProfile: ""
+        property bool hasEditingProfile: false
+        property string editingProfileKey: ""
+        property string validationError: ""
+        property string editValidationError: ""
+
+        function openBelowTrigger() {
+            const p = profileHeaderTrigger.mapToItem(Overlay.overlay, 0, profileHeaderTrigger.height);
+            x = Math.max(16, Math.min(p.x, root.width - width - 16));
+            y = Math.max(16, Math.min(p.y + 8, root.height - implicitHeight - 16));
+            open();
+        }
+
+        function clearTransientStates() {
+            addingProfile = false;
+            hasPendingDelete = false;
+            pendingDeleteProfile = "";
+            hasEditingProfile = false;
+            editingProfileKey = "";
+            validationError = "";
+            editValidationError = "";
+            newProfileField.text = "";
+        }
+
+        function switchToProfile(profileKey) {
+            if (profileKey === consolePane.activeProfileName) {
+                close();
+                return;
+            }
+            Chiaki.settings.currentProfile = profileKey;
+            close();
+            Qt.callLater(consolePane.selectFirstVisibleHost);
+        }
+
+        function submitNewProfile() {
+            const err = consolePane.validateProfileName(newProfileField.text, false, "");
+            if (err.length > 0) {
+                validationError = err;
+                newProfileField.forceActiveFocus();
+                return;
+            }
+            const cleanName = newProfileField.text.trim();
+            validationError = "";
+            Chiaki.settings.currentProfile = cleanName;
+            addingProfile = false;
+            newProfileField.text = "";
+            close();
+            Qt.callLater(consolePane.selectFirstVisibleHost);
+        }
+
+        function submitRenameProfile(profileKey, rawText) {
+            const err = consolePane.validateProfileName(rawText, true, profileKey);
+            if (err.length > 0) {
+                editValidationError = err;
+                return false;
+            }
+            const ok = Chiaki.settings.renameProfile(profileKey, rawText.trim());
+            if (!ok) {
+                editValidationError = qsTr("Could not rename profile.");
+                return false;
+            }
+            editValidationError = "";
+            hasEditingProfile = false;
+            editingProfileKey = "";
+            return true;
+        }
+
+        parent: Overlay.overlay
+        width: 368
+        modal: true
+        focus: true
+        padding: 18
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        Overlay.modal: Rectangle {
+            color: "#5502050B"
+        }
+
+        onOpened: clearTransientStates()
+        onClosed: consolePane.forceActiveFocus(Qt.TabFocusReason)
+
+        background: Rectangle {
+            radius: 20
+            color: "#F5090D18"
+            border.width: 1
+            border.color: "#2CFFFFFF"
+
+            Rectangle {
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
+                    topMargin: 1
+                    leftMargin: 24
+                    rightMargin: 24
+                }
+                height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: "transparent" }
+                    GradientStop { position: 0.5; color: "#5538BDF8" }
+                    GradientStop { position: 1.0; color: "transparent" }
+                }
+            }
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTr("Each user keeps its own PSN account & paired consoles.")
+                    font.pixelSize: 12
+                    color: "#94A3B8"
+                    wrapMode: Text.WordWrap
+                }
+
+                Label {
+                    Layout.alignment: Qt.AlignTop
+                    text: consolePane.userProfiles.length === 1
+                        ? qsTr("1 user")
+                        : qsTr("%1 users").arg(consolePane.userProfiles.length)
+                    font.pixelSize: 11
+                    color: "#64748B"
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: "#14FFFFFF"
+            }
+
+            Flickable {
+                id: profileListFlick
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(profileListCol.implicitHeight, 290)
+                clip: true
+                contentWidth: width
+                contentHeight: profileListCol.implicitHeight
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+
+                ScrollBar.vertical: ScrollBar {
+                    policy: profileListCol.implicitHeight > 290 ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                }
+
+                ColumnLayout {
+                    id: profileListCol
+                    width: parent.width
+                    spacing: 6
+
+                    Repeater {
+                        model: consolePane.userProfiles
+
+                        delegate: Rectangle {
+                            id: profileRow
+                            required property var modelData
+                            readonly property bool isCurrent: modelData.key === consolePane.activeProfileName
+                            readonly property bool confirmingDelete: profileSwitcherPopup.hasPendingDelete && !modelData.isDefault && profileSwitcherPopup.pendingDeleteProfile === modelData.key
+                            readonly property bool isEditing: profileSwitcherPopup.hasEditingProfile && profileSwitcherPopup.editingProfileKey === modelData.key
+
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: {
+                                if (isEditing) return profileSwitcherPopup.editValidationError.length > 0 ? 78 : 56;
+                                if (confirmingDelete) return 56;
+                                return 48;
+                            }
+                            radius: 12
+                            color: {
+                                if (confirmingDelete) return "#1DF43F5E";
+                                if (isEditing) return "#1E0EA5E9";
+                                if (isCurrent) return "#1A0EA5E9";
+                                if (rowMouse.containsMouse) return "#14FFFFFF";
+                                return "#08FFFFFF";
+                            }
+                            border.width: 1
+                            border.color: {
+                                if (confirmingDelete) return "#55F43F5E";
+                                if (isEditing) return "#7738BDF8";
+                                if (isCurrent) return "#5538BDF8";
+                                if (rowMouse.containsMouse) return "#28FFFFFF";
+                                return "#12FFFFFF";
+                            }
+
+                            onIsEditingChanged: {
+                                if (isEditing) {
+                                    editProfileField.text = modelData.label;
+                                    Qt.callLater(() => {
+                                        editProfileField.forceActiveFocus();
+                                        editProfileField.selectAll();
+                                    });
+                                }
+                            }
+
+                            // Normal switch row
+                            MouseArea {
+                                id: rowMouse
+                                anchors.fill: parent
+                                visible: !profileRow.confirmingDelete && !profileRow.isEditing
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: profileSwitcherPopup.switchToProfile(profileRow.modelData.key)
+                            }
+
+                            RowLayout {
+                                anchors {
+                                    fill: parent
+                                    leftMargin: 10
+                                    rightMargin: 10
+                                }
+                                spacing: 8
+                                visible: !profileRow.confirmingDelete && !profileRow.isEditing
+
+                                Rectangle {
+                                    Layout.preferredWidth: 30
+                                    Layout.preferredHeight: 30
+                                    radius: 15
+                                    color: consolePane.profileAvatarColor(profileRow.modelData.key)
+                                    border.width: 1
+                                    border.color: profileRow.isCurrent ? "#AAFFFFFF" : "#33FFFFFF"
+
+                                    Label {
+                                        anchors.centerIn: parent
+                                        text: consolePane.profileInitial(profileRow.modelData.label)
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                        color: "#FFFFFF"
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: profileRow.modelData.label
+                                        font.pixelSize: 13
+                                        font.weight: profileRow.isCurrent ? Font.DemiBold : Font.Medium
+                                        color: "#F8FAFC"
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Label {
+                                        text: profileRow.isCurrent
+                                            ? qsTr("Active")
+                                            : (profileRow.modelData.isDefault ? qsTr("Default user") : qsTr("Click to switch"))
+                                        font.pixelSize: 11
+                                        color: profileRow.isCurrent ? "#7DD3FC" : "#64748B"
+                                    }
+                                }
+
+                                Label {
+                                    visible: profileRow.isCurrent
+                                    text: "✓"
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                    color: "#38BDF8"
+                                }
+
+                                // Edit / Rename button
+                                Rectangle {
+                                    Layout.preferredWidth: 26
+                                    Layout.preferredHeight: 26
+                                    radius: 8
+                                    color: editBtnMouse.containsMouse ? "#280EA5E9" : "#12FFFFFF"
+                                    border.width: 1
+                                    border.color: editBtnMouse.containsMouse ? "#7738BDF8" : "#18FFFFFF"
+
+                                    Image {
+                                        anchors.centerIn: parent
+                                        width: 13
+                                        height: 13
+                                        sourceSize: Qt.size(13, 13)
+                                        smooth: true
+                                        opacity: editBtnMouse.containsMouse ? 1.0 : 0.78
+                                        source: "data:image/svg+xml;utf8," + encodeURIComponent(
+                                            "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='" +
+                                            (editBtnMouse.containsMouse ? "#7DD3FC" : "#CBD5E1") +
+                                            "' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'>" +
+                                            "<path d='M12 20h9'/>" +
+                                            "<path d='M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z'/></svg>")
+                                    }
+
+                                    MouseArea {
+                                        id: editBtnMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            profileSwitcherPopup.hasPendingDelete = false;
+                                            profileSwitcherPopup.pendingDeleteProfile = "";
+                                            profileSwitcherPopup.addingProfile = false;
+                                            profileSwitcherPopup.editValidationError = "";
+                                            profileSwitcherPopup.editingProfileKey = profileRow.modelData.key;
+                                            profileSwitcherPopup.hasEditingProfile = true;
+                                        }
+                                    }
+                                }
+
+                                // Remove button (non-default profiles only)
+                                Rectangle {
+                                    visible: !profileRow.modelData.isDefault
+                                    Layout.preferredWidth: 26
+                                    Layout.preferredHeight: 26
+                                    radius: 8
+                                    color: delBtnMouse.containsMouse ? "#38F43F5E" : "#12FFFFFF"
+                                    border.width: 1
+                                    border.color: delBtnMouse.containsMouse ? "#88FDA4AF" : "#18FFFFFF"
+
+                                    Label {
+                                        anchors.centerIn: parent
+                                        text: "×"
+                                        font.pixelSize: 15
+                                        font.weight: Font.Medium
+                                        color: delBtnMouse.containsMouse ? "#FDA4AF" : "#94A3B8"
+                                    }
+
+                                    MouseArea {
+                                        id: delBtnMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            profileSwitcherPopup.hasEditingProfile = false;
+                                            profileSwitcherPopup.editingProfileKey = "";
+                                            profileSwitcherPopup.editValidationError = "";
+                                            profileSwitcherPopup.addingProfile = false;
+                                            profileSwitcherPopup.pendingDeleteProfile = profileRow.modelData.key;
+                                            profileSwitcherPopup.hasPendingDelete = true;
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Inline edit / rename state
+                            ColumnLayout {
+                                anchors {
+                                    fill: parent
+                                    leftMargin: 10
+                                    rightMargin: 10
+                                    topMargin: 8
+                                    bottomMargin: 8
+                                }
+                                spacing: 5
+                                visible: profileRow.isEditing
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    TextField {
+                                        id: editProfileField
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 34
+                                        font.pixelSize: 13
+                                        color: "#F8FAFC"
+                                        placeholderText: profileRow.modelData.isDefault ? qsTr("Default") : qsTr("Profile name")
+                                        placeholderTextColor: "#64748B"
+                                        selectionColor: "#4438BDF8"
+                                        selectedTextColor: "#FFFFFF"
+                                        leftPadding: 10
+                                        rightPadding: 10
+                                        maximumLength: 32
+                                        onTextChanged: {
+                                            if (profileSwitcherPopup.editValidationError.length > 0)
+                                                profileSwitcherPopup.editValidationError = "";
+                                        }
+                                        onAccepted: profileSwitcherPopup.submitRenameProfile(profileRow.modelData.key, editProfileField.text)
+                                        Keys.onEscapePressed: {
+                                            profileSwitcherPopup.hasEditingProfile = false;
+                                            profileSwitcherPopup.editingProfileKey = "";
+                                            profileSwitcherPopup.editValidationError = "";
+                                        }
+
+                                        background: Rectangle {
+                                            radius: 8
+                                            color: "#0B1120"
+                                            border.width: editProfileField.activeFocus ? 1.5 : 1
+                                            border.color: profileSwitcherPopup.editValidationError.length > 0
+                                                ? "#F43F5E"
+                                                : (editProfileField.activeFocus ? "#38BDF8" : "#22FFFFFF")
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.preferredHeight: 30
+                                        implicitWidth: cancelEditLbl.implicitWidth + 16
+                                        radius: 8
+                                        color: cancelEditMouse.containsMouse ? "#24FFFFFF" : "#12FFFFFF"
+                                        border.width: 1
+                                        border.color: cancelEditMouse.containsMouse ? "#44FFFFFF" : "#22FFFFFF"
+
+                                        Label {
+                                            id: cancelEditLbl
+                                            anchors.centerIn: parent
+                                            text: qsTr("Cancel")
+                                            font.pixelSize: 11
+                                            font.weight: Font.Medium
+                                            color: "#E2E8F0"
+                                        }
+
+                                        MouseArea {
+                                            id: cancelEditMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                profileSwitcherPopup.hasEditingProfile = false;
+                                                profileSwitcherPopup.editingProfileKey = "";
+                                                profileSwitcherPopup.editValidationError = "";
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        Layout.preferredHeight: 30
+                                        implicitWidth: saveEditLbl.implicitWidth + 16
+                                        radius: 8
+                                        color: saveEditMouse.containsMouse ? "#0284C7" : "#0EA5E9"
+                                        border.width: 1
+                                        border.color: "#7DD3FC"
+
+                                        Label {
+                                            id: saveEditLbl
+                                            anchors.centerIn: parent
+                                            text: qsTr("Save")
+                                            font.pixelSize: 11
+                                            font.weight: Font.DemiBold
+                                            color: "#FFFFFF"
+                                        }
+
+                                        MouseArea {
+                                            id: saveEditMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: profileSwitcherPopup.submitRenameProfile(profileRow.modelData.key, editProfileField.text)
+                                        }
+                                    }
+                                }
+
+                                Label {
+                                    visible: profileSwitcherPopup.editValidationError.length > 0
+                                    Layout.fillWidth: true
+                                    text: profileSwitcherPopup.editValidationError
+                                    font.pixelSize: 11
+                                    color: "#FDA4AF"
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            // Inline delete confirmation state
+                            RowLayout {
+                                anchors {
+                                    fill: parent
+                                    leftMargin: 12
+                                    rightMargin: 10
+                                }
+                                spacing: 8
+                                visible: profileRow.confirmingDelete
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 1
+
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: qsTr("Remove \"%1\"?").arg(profileRow.modelData.label)
+                                        font.pixelSize: 12
+                                        font.weight: Font.DemiBold
+                                        color: "#FFE4E6"
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Label {
+                                        text: profileRow.isCurrent
+                                            ? qsTr("Switches to %1").arg(consolePane.defaultProfileDisplayLabel)
+                                            : qsTr("Deletes saved consoles")
+                                        font.pixelSize: 10
+                                        color: "#FDA4AF"
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.preferredHeight: 28
+                                    implicitWidth: cancelDelLbl.implicitWidth + 18
+                                    radius: 8
+                                    color: cancelDelMouse.containsMouse ? "#24FFFFFF" : "#12FFFFFF"
+                                    border.width: 1
+                                    border.color: cancelDelMouse.containsMouse ? "#44FFFFFF" : "#22FFFFFF"
+
+                                    Label {
+                                        id: cancelDelLbl
+                                        anchors.centerIn: parent
+                                        text: qsTr("Cancel")
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                        color: "#E2E8F0"
+                                    }
+
+                                    MouseArea {
+                                        id: cancelDelMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            profileSwitcherPopup.hasPendingDelete = false;
+                                            profileSwitcherPopup.pendingDeleteProfile = "";
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.preferredHeight: 28
+                                    implicitWidth: confirmDelLbl.implicitWidth + 18
+                                    radius: 8
+                                    color: confirmDelMouse.containsMouse ? "#E11D48" : "#38F43F5E"
+                                    border.width: 1
+                                    border.color: confirmDelMouse.containsMouse ? "#FDA4AF" : "#88F43F5E"
+
+                                    Label {
+                                        id: confirmDelLbl
+                                        anchors.centerIn: parent
+                                        text: qsTr("Remove")
+                                        font.pixelSize: 11
+                                        font.weight: Font.DemiBold
+                                        color: "#FFFFFF"
+                                    }
+
+                                    MouseArea {
+                                        id: confirmDelMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            const key = profileRow.modelData.key;
+                                            const wasCurrent = profileRow.isCurrent;
+                                            profileSwitcherPopup.hasPendingDelete = false;
+                                            profileSwitcherPopup.pendingDeleteProfile = "";
+                                            Chiaki.settings.deleteProfile(key);
+                                            if (wasCurrent)
+                                                Qt.callLater(consolePane.selectFirstVisibleHost);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: "#14FFFFFF"
+            }
+
+            // Add Profile button
+            Rectangle {
+                visible: !profileSwitcherPopup.addingProfile
+                Layout.fillWidth: true
+                Layout.preferredHeight: 40
+                radius: 11
+                color: addProfMouse.containsMouse ? "#280EA5E9" : "#140EA5E9"
+                border.width: 1
+                border.color: addProfMouse.containsMouse ? "#7738BDF8" : "#3638BDF8"
+
+                RowLayout {
+                    anchors.centerIn: parent
+                    spacing: 8
+
+                    Label {
+                        text: "+"
+                        font.pixelSize: 16
+                        font.weight: Font.Medium
+                        color: "#7DD3FC"
+                    }
+
+                    Label {
+                        text: qsTr("Add Profile")
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                        color: "#E0F2FE"
+                    }
+                }
+
+                MouseArea {
+                    id: addProfMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        profileSwitcherPopup.hasPendingDelete = false;
+                        profileSwitcherPopup.pendingDeleteProfile = "";
+                        profileSwitcherPopup.hasEditingProfile = false;
+                        profileSwitcherPopup.editingProfileKey = "";
+                        profileSwitcherPopup.editValidationError = "";
+                        profileSwitcherPopup.validationError = "";
+                        profileSwitcherPopup.addingProfile = true;
+                        Qt.callLater(() => newProfileField.forceActiveFocus());
+                    }
+                }
+            }
+
+            // Inline Add Profile form
+            ColumnLayout {
+                visible: profileSwitcherPopup.addingProfile
+                Layout.fillWidth: true
+                spacing: 8
+
+                TextField {
+                    id: newProfileField
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 38
+                    font.pixelSize: 13
+                    color: "#F8FAFC"
+                    placeholderText: qsTr("User name (e.g. Alex)")
+                    placeholderTextColor: "#64748B"
+                    selectionColor: "#4438BDF8"
+                    selectedTextColor: "#FFFFFF"
+                    leftPadding: 12
+                    rightPadding: 12
+                    maximumLength: 32
+                    onTextChanged: {
+                        if (profileSwitcherPopup.validationError.length > 0)
+                            profileSwitcherPopup.validationError = "";
+                    }
+                    onAccepted: profileSwitcherPopup.submitNewProfile()
+                    Keys.onEscapePressed: {
+                        profileSwitcherPopup.addingProfile = false;
+                        profileSwitcherPopup.validationError = "";
+                        newProfileField.text = "";
+                    }
+
+                    background: Rectangle {
+                        radius: 10
+                        color: "#0B1120"
+                        border.width: newProfileField.activeFocus ? 1.5 : 1
+                        border.color: profileSwitcherPopup.validationError.length > 0
+                            ? "#F43F5E"
+                            : (newProfileField.activeFocus ? "#38BDF8" : "#22FFFFFF")
+                    }
+                }
+
+                Label {
+                    visible: profileSwitcherPopup.validationError.length > 0
+                    Layout.fillWidth: true
+                    text: profileSwitcherPopup.validationError
+                    font.pixelSize: 11
+                    color: "#FDA4AF"
+                    wrapMode: Text.WordWrap
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    C.Button {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34
+                        font.pixelSize: 12
+                        text: qsTr("Cancel")
+                        onClicked: {
+                            profileSwitcherPopup.addingProfile = false;
+                            profileSwitcherPopup.validationError = "";
+                            newProfileField.text = "";
+                        }
+                    }
+
+                    C.Button {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 34
+                        font.pixelSize: 12
+                        primary: true
+                        text: qsTr("Add & Switch")
+                        onClicked: profileSwitcherPopup.submitNewProfile()
+                    }
                 }
             }
         }

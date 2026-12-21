@@ -721,7 +721,8 @@ void QmlBackend::profileChanged()
         settings->deleteLater();
     settings_allocd = true;
     settings = settings_copy;
-    emit hostsChanged();
+    psn_hosts.clear();
+    psn_nickname_hosts.clear();
     updateControllerMappings();
     connect(settings, &Settings::RegisteredHostsUpdated, this, &QmlBackend::onRegisteredHostsUpdated);
     connect(settings, &Settings::HiddenHostsUpdated, this, &QmlBackend::hiddenHostsChanged);
@@ -732,6 +733,9 @@ void QmlBackend::profileChanged()
     discovery_manager.SetSettings(settings);
     window->setSettings(settings);
     setDiscoveryEnabled(true);
+    emit hostsChanged();
+    if (psnSignedIn())
+        refreshPsnToken();
 
     auto_connect_mac = settings->GetAutoConnectHost().GetServerMAC();
     auto_connect_nickname = settings->GetAutoConnectHost().GetServerNickname();

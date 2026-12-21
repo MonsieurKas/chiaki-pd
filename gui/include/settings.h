@@ -450,6 +450,10 @@ class Settings : public QObject
 		QString GetCurrentProfile() const;
 		void SetCurrentProfile(QString profile);
 
+		QString GetDefaultProfileLabel() const;
+		void SetDefaultProfileLabel(QString label);
+		bool RenameProfile(QString old_name, QString new_name);
+
 		bool GetKeyboardEnabled() const;
 		void SetKeyboardEnabled(bool enabled);
 

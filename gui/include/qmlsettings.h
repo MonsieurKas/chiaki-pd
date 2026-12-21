@@ -72,6 +72,7 @@ class QmlSettings : public QObject
     Q_PROPERTY(QVariantList registeredHosts READ registeredHosts NOTIFY registeredHostsChanged)
     Q_PROPERTY(QStringList profiles READ profiles NOTIFY profilesChanged)
     Q_PROPERTY(QString currentProfile READ currentProfile WRITE setCurrentProfile NOTIFY currentProfileChanged)
+    Q_PROPERTY(QString defaultProfileLabel READ defaultProfileLabel NOTIFY defaultProfileLabelChanged)
     Q_PROPERTY(QVariantList controllerMapping READ controllerMapping NOTIFY controllerMappingChanged)
     Q_PROPERTY(uint wifiDroppedNotif READ wifiDroppedNotif WRITE setWifiDroppedNotif NOTIFY wifiDroppedNotifChanged)
     Q_PROPERTY(bool portGuessingEnabled READ portGuessingEnabled WRITE setPortGuessingEnabled NOTIFY portGuessingEnabledChanged)
@@ -605,6 +606,7 @@ public:
 
     QString currentProfile() const;
     void setCurrentProfile(const QString &profile);
+    QString defaultProfileLabel() const;
 
     void setSettings(Settings *new_settings);
     void refreshAllKeys();
@@ -628,6 +630,7 @@ public:
     Q_INVOKABLE void importSettings();
     Q_INVOKABLE void importPlaceboSettings();
     Q_INVOKABLE void deleteProfile(QString profile);
+    Q_INVOKABLE bool renameProfile(QString oldName, QString newName);
     Q_INVOKABLE QString stringForDpadShortcut() const;
     Q_INVOKABLE QString stringForStreamMenuShortcut() const;
 
@@ -718,6 +721,7 @@ signals:
     void packetLossReportedMaxChanged();
     void iDROnFECFailureEnabledChanged();
     void currentProfileChanged();
+    void defaultProfileLabelChanged();
     void profilesChanged();
     void placeboUpscalerChanged();
     void upscaleTargetChanged();

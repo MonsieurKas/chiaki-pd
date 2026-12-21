@@ -943,6 +943,11 @@ void QmlSettings::setCurrentProfile(const QString &profile)
     emit currentProfileChanged();
 }
 
+QString QmlSettings::defaultProfileLabel() const
+{
+    return settings->GetDefaultProfileLabel();
+}
+
 int QmlSettings::placeboUpscaler() const
 {
     return static_cast<int>(settings->GetPlaceboUpscaler());
@@ -1806,8 +1811,20 @@ QStringList QmlSettings::profiles() const
 
 void QmlSettings::deleteProfile(QString profile)
 {
-    if(!profile.isEmpty())
-        settings->DeleteProfile(std::move(profile));
+    profile = profile.trimmed();
+    if(profile.isEmpty() || profile.compare(QStringLiteral("default"), Qt::CaseInsensitive) == 0 || profile == QStringLiteral("create new profile"))
+        return;
+    if(settings->GetCurrentProfile() == profile)
+        settings->SetCurrentProfile(QString());
+    settings->DeleteProfile(std::move(profile));
+}
+
+bool QmlSettings::renameProfile(QString oldName, QString newName)
+{
+    const bool ok = settings->RenameProfile(std::move(oldName), std::move(newName));
+    if(ok)
+        emit defaultProfileLabelChanged();
+    return ok;
 }
 
 QVariantList QmlSettings::controllerMapping() const
@@ -2027,6 +2044,7 @@ void QmlSettings::refreshAllKeys()
     emit controllerMappingChanged();
     emit packetLossReportedMaxChanged();
     emit currentProfileChanged();
+    emit defaultProfileLabelChanged();
     emit profilesChanged();
     refreshAllPlaceboKeys();
 }
